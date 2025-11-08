@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
@@ -32,12 +33,33 @@ export async function POST(request: Request) {
       );
     }
 
+    const existing = await prisma.university.findUnique({
+      where: { name },
+    });
+
+    if (existing) {
+      return NextResponse.json(
+        { error: "University name must be unique." },
+        { status: 409 },
+      );
+    }
+
     const university = await prisma.university.create({
       data: { name },
     });
 
     return NextResponse.json(university, { status: 201 });
   } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "University name must be unique." },
+        { status: 409 },
+      );
+    }
+
     console.error("Failed to create university", error);
     return NextResponse.json(
       { error: "Internal Server Error" },

@@ -1,12 +1,45 @@
 'use client';
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+
+type University = {
+  id: string;
+  name: string;
+};
 
 export default function CreateUniversityPage() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [universities, setUniversities] = useState<University[]>([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+
+  const fetchUniversities = useCallback(async () => {
+    setListLoading(true);
+    setListError(null);
+    try {
+      const response = await fetch("/api/university");
+
+      if (!response.ok) {
+        throw new Error("Failed to load universities.");
+      }
+
+      const data = (await response.json()) as University[];
+      setUniversities(data);
+    } catch (error) {
+      setListError(
+        error instanceof Error ? error.message : "Failed to load universities.",
+      );
+    } finally {
+      setListLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUniversities();
+  }, [fetchUniversities]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,6 +75,7 @@ export default function CreateUniversityPage() {
 
       setSuccessMessage("University created successfully.");
       setName("");
+      fetchUniversities();
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Unexpected error occurred.",
@@ -52,8 +86,26 @@ export default function CreateUniversityPage() {
   };
 
   return (
-    <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
+    <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
       <h1 className="text-2xl font-semibold">Create New University</h1>
+
+      <section className="flex flex-col gap-3 rounded border border-gray-200 p-4">
+        <h2 className="text-lg font-medium">Existing Universities</h2>
+        {listLoading && <p className="text-sm text-gray-600">Loading...</p>}
+        {!listLoading && listError && (
+          <p className="text-sm text-red-600">{listError}</p>
+        )}
+        {!listLoading && !listError && universities.length === 0 && (
+          <p className="text-sm text-gray-600">No universities found.</p>
+        )}
+        {!listLoading && !listError && universities.length > 0 && (
+          <ul className="list-disc space-y-1 pl-5 text-sm text-gray-800">
+            {universities.map((university) => (
+              <li key={university.id}>{university.name}</li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-2">
