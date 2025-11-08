@@ -16,6 +16,8 @@ export default function CreateUniversityPage() {
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
 
   const fetchUniversities = useCallback(async () => {
     setListLoading(true);
@@ -114,6 +116,60 @@ export default function CreateUniversityPage() {
     }
   };
 
+  const handleEditClick = (university: University) => {
+    setEditingId(university.id);
+    setEditingName(university.name);
+    setErrorMessage(null);
+  };
+
+  const handleCancelClick = () => {
+    setEditingId(null);
+    setEditingName("");
+  };
+
+  const handleSaveClick = async (id: string) => {
+    const trimmedName = editingName.trim();
+    if (!trimmedName) {
+      setErrorMessage("University name is required.");
+      return;
+    }
+
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch(`/api/university/${id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name: trimmedName }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        const error =
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to update university.";
+        throw new Error(error);
+      }
+
+      setUniversities((prev) =>
+        prev.map((university) =>
+          university.id === id
+            ? { ...university, name: trimmedName }
+            : university,
+        ),
+      );
+      setEditingId(null);
+      setEditingName("");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Unexpected error occurred.",
+      );
+    }
+  };
+
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
       <h1 className="text-2xl font-semibold">Create New University</h1>
@@ -129,22 +185,65 @@ export default function CreateUniversityPage() {
         )}
         {!listLoading && !listError && universities.length > 0 && (
           <ul className="space-y-2 text-sm text-gray-800">
-            {universities.map((university) => (
-              <li
-                key={university.id}
-                className="flex items-center justify-between rounded border border-gray-100 px-3 py-2"
-              >
-                <span>{university.name}</span>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(university.id)}
-                  disabled={deletingId === university.id}
-                  className="rounded bg-red-600 px-3 py-1 text-white text-xs disabled:opacity-60"
+            {universities.map((university) => {
+              const isEditing = editingId === university.id;
+              return (
+                <li
+                  key={university.id}
+                  className="flex items-center justify-between gap-3 rounded border border-gray-100 px-3 py-2"
                 >
-                  {deletingId === university.id ? "Deleting..." : "Delete"}
-                </button>
-              </li>
-            ))}
+                  {isEditing ? (
+                    <input
+                      type="text"
+                      value={editingName}
+                      onChange={(event) => setEditingName(event.target.value)}
+                      className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
+                    />
+                  ) : (
+                    <span className="flex-1">{university.name}</span>
+                  )}
+
+                  <div className="flex gap-2">
+                    {isEditing ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveClick(university.id)}
+                          className="rounded bg-green-600 px-3 py-1 text-white text-xs disabled:opacity-60"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelClick}
+                          className="rounded bg-gray-300 px-3 py-1 text-xs text-gray-900"
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleEditClick(university)}
+                          className="rounded bg-gray-200 px-3 py-1 text-xs text-gray-900"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(university.id)}
+                          disabled={deletingId === university.id}
+                          className="rounded bg-red-600 px-3 py-1 text-white text-xs disabled:opacity-60"
+                        >
+                          {deletingId === university.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
