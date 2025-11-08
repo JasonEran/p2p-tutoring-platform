@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// 1. 配置你的 Prisma 客户端
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 2. 配置你的数据库连接 (这会自动读取 .env.local 文件)
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Phase 1: B2B MVP 核心模型 ---
+
+// 实体 1: 我们的 B2B 客户
+model University {
+  id      String   @id @default(cuid())
+  name    String   @unique // "詹姆斯库克大学", "新加坡国立大学"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系: 
+  // 一所大学有多个用户
+  users   User[]
+  // 一所大学有很多课程
+  courses Course[]
+}
+
+// 实体 2: 我们的用户 (学生 和 导师)
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STUDENT) // 默认新用户是学生
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系:
+  // 每个用户都属于一所大学
+  universityId String
+  university   University @relation(fields: [universityId], references: [id])
+
+  // --- 导师专属关系 ---
+  // 一个导师可以教的课程 (多对多)
+  teachableCourses Course[] @relation("TutorCourses")
+
+  // --- 学生专属关系 ---
+  // 一个学生预定的课程
+  studentSessions Session[] @relation("StudentSessions")
+
+  // --- 导师专属关系 ---
+  // 一个导师教授的课程
+  tutorSessions Session[] @relation("TutorSessions")
+}
+
+// 实体 3: 大学开设的课程
+model Course {
+  id          String  @id @default(cuid())
+  code        String  // "CS101", "MATH-101"
+  title       String  // "计算机科学导论"
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关系:
+  // 每门课程都属于一所大学
+  universityId String
+  university   University @relation(fields: [universityId], references: [id])
+
+  // 关系:
+  // 这门课可以被哪些导师教 (多对多)
+  tutors User[] @relation("TutorCourses")
+}
+
+// 实体 4: 一次辅导预约
+model Session {
+  id        String        @id @default(cuid())
+  startTime DateTime      // 预约的开始时间
+  endTime   DateTime      // 预约的结束时间
+  status    SessionStatus @default(PENDING) // 预约的状态
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  // 关系:
+  // 这次预约的学生
+  studentId String
+  student   User   @relation("StudentSessions", fields: [studentId], references: [id])
+
+  // 关系:
+  // 这次预约的导师
+  tutorId String
+  tutor   User   @relation("TutorSessions", fields: [tutorId], references: [id])
+
+  // (未来可以添加: 关联到 'Course' 模型)
+}
+
+// --- 枚举 (用于规范数据) ---
+
+enum UserRole {
+  STUDENT
+  TUTOR
+  ADMIN // 大学管理员
+}
+
+enum SessionStatus {
+  PENDING    // 学生已预约，等待导师确认
+  CONFIRMED  // 导师已确认
+  COMPLETED  // 课程已完成
+  CANCELLED  // 课程已取消
+}
