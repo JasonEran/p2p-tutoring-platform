@@ -4,16 +4,16 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 type RouteParams = {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 };
 
 export async function DELETE(
   request: Request,
   { params }: RouteParams,
 ) {
-  const universityId = params?.id;
+  const { id: universityId } = await params;
 
   if (!universityId) {
     return NextResponse.json(
