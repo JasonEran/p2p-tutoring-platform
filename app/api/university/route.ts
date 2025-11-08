@@ -2,6 +2,24 @@ import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
 
+export async function GET(request: Request) {
+  try {
+    const universities = await prisma.university.findMany({
+      orderBy: {
+        createdAt: "desc",
+      },
+    });
+
+    return NextResponse.json(universities, { status: 200 });
+  } catch (error) {
+    console.error("Failed to fetch universities", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => null);
