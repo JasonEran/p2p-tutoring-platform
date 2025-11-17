@@ -1,6 +1,11 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useEffect,
+  useState,
+} from "react";
 
 type University = {
   id: string;
@@ -25,6 +30,28 @@ export default function UsersPage() {
   const [role, setRole] = useState<(typeof ROLE_OPTIONS)[number]>("STUDENT");
   const [universityId, setUniversityId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editFormData, setEditFormData] = useState<{
+    name: string;
+    email: string;
+    role: (typeof ROLE_OPTIONS)[number];
+  }>({
+    name: "",
+    email: "",
+    role: "STUDENT",
+  });
+
+  const normalizeRole = (
+    value: string,
+  ): (typeof ROLE_OPTIONS)[number] =>
+    ROLE_OPTIONS.includes(value as (typeof ROLE_OPTIONS)[number])
+      ? (value as (typeof ROLE_OPTIONS)[number])
+      : "STUDENT";
+
+  const resetEditState = () => {
+    setEditingId(null);
+    setEditFormData({ name: "", email: "", role: "STUDENT" });
+  };
 
   useEffect(() => {
     const fetchData = async () => {
@@ -73,6 +100,58 @@ export default function UsersPage() {
     }
   };
 
+  const handleEditClick = (user: User) => {
+    setEditingId(user.id);
+    setEditFormData({
+      name: user.name ?? "",
+      email: user.email,
+      role: normalizeRole(user.role),
+    });
+  };
+
+  const handleCancelClick = () => {
+    resetEditState();
+  };
+
+  const handleEditFormChange = (
+    event: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
+    const { name, value } = event.target;
+    setEditFormData((prev) => ({
+      ...prev,
+      [name]:
+        name === "role"
+          ? (value as (typeof ROLE_OPTIONS)[number])
+          : value,
+    }));
+  };
+
+  const handleSaveClick = async (id: string) => {
+    try {
+      const res = await fetch(`/api/users/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editFormData),
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        console.error("Failed to update user", errorBody);
+        alert("Failed to update user");
+        return;
+      }
+
+      const updatedUser = await res.json();
+      setUsers((prev) =>
+        prev.map((user) => (user.id === id ? updatedUser : user)),
+      );
+      resetEditState();
+    } catch (error) {
+      console.error("Failed to update user", error);
+      alert("Failed to update user");
+    }
+  };
+
   const handleDelete = async (id: string) => {
     try {
       const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
@@ -85,6 +164,9 @@ export default function UsersPage() {
       }
 
       setUsers((prev) => prev.filter((user) => user.id !== id));
+      if (editingId === id) {
+        resetEditState();
+      }
     } catch (error) {
       console.error("Failed to delete user", error);
       alert("Failed to delete user");
@@ -202,20 +284,89 @@ export default function UsersPage() {
               <tbody>
                 {users.map((user) => (
                   <tr key={user.id} className="hover:bg-gray-50">
-                    <td className="border-b px-4 py-2">{user.name ?? "-"}</td>
-                    <td className="border-b px-4 py-2">{user.email}</td>
-                    <td className="border-b px-4 py-2">{user.role}</td>
+                    <td className="border-b px-4 py-2">
+                      {editingId === user.id ? (
+                        <input
+                          type="text"
+                          name="name"
+                          value={editFormData.name}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                        />
+                      ) : (
+                        user.name ?? "-"
+                      )}
+                    </td>
+                    <td className="border-b px-4 py-2">
+                      {editingId === user.id ? (
+                        <input
+                          type="email"
+                          name="email"
+                          value={editFormData.email}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                        />
+                      ) : (
+                        user.email
+                      )}
+                    </td>
+                    <td className="border-b px-4 py-2">
+                      {editingId === user.id ? (
+                        <select
+                          name="role"
+                          value={editFormData.role}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                        >
+                          {ROLE_OPTIONS.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        user.role
+                      )}
+                    </td>
                     <td className="border-b px-4 py-2">
                       {user.university?.name ?? "N/A"}
                     </td>
                     <td className="border-b px-4 py-2">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(user.id)}
-                        className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
-                      >
-                        Delete
-                      </button>
+                      {editingId === user.id ? (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveClick(user.id)}
+                            className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCancelClick}
+                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleEditClick(user)}
+                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(user.id)}
+                            className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
