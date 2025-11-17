@@ -1,0 +1,61 @@
+import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+
+import prisma from "@/lib/prisma";
+
+export async function GET(request: Request) {
+  try {
+    const courses = await prisma.course.findMany({
+      include: { university: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json(courses, { status: 200 });
+  } catch (error) {
+    console.error("Failed to fetch courses", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => null);
+    const code = typeof body?.code === "string" ? body.code.trim() : "";
+    const title = typeof body?.title === "string" ? body.title.trim() : "";
+    const universityId =
+      typeof body?.universityId === "string" ? body.universityId.trim() : "";
+
+    if (!code || !title || !universityId) {
+      return NextResponse.json(
+        { error: "code, title, and universityId are required." },
+        { status: 400 },
+      );
+    }
+
+    const course = await prisma.course.create({
+      data: { code, title, universityId },
+      include: { university: true },
+    });
+
+    return NextResponse.json(course, { status: 201 });
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "Course already exists." },
+        { status: 409 },
+      );
+    }
+
+    console.error("Failed to create course", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}
