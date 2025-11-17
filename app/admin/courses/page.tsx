@@ -1,6 +1,11 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useEffect,
+  useState,
+} from "react";
 
 type University = {
   id: string;
@@ -21,6 +26,11 @@ export default function CoursesPage() {
   const [title, setTitle] = useState("");
   const [universityId, setUniversityId] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editFormData, setEditFormData] = useState({
+    code: "",
+    title: "",
+  });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -120,6 +130,52 @@ export default function CoursesPage() {
     }
   };
 
+  const handleEditClick = (course: Course) => {
+    setEditingId(course.id);
+    setEditFormData({
+      code: course.code,
+      title: course.title,
+    });
+  };
+
+  const handleCancelClick = () => {
+    setEditingId(null);
+    setEditFormData({ code: "", title: "" });
+  };
+
+  const handleEditFormChange = (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const { name, value } = event.target;
+    setEditFormData((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleSaveClick = async (id: string) => {
+    try {
+      const res = await fetch(`/api/courses/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editFormData),
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        console.error("Failed to update course", errorBody);
+        alert("Failed to update course");
+        return;
+      }
+
+      const updatedCourse = await res.json();
+      setCourses((prev) =>
+        prev.map((course) => (course.id === id ? updatedCourse : course)),
+      );
+      handleCancelClick();
+    } catch (error) {
+      console.error("Failed to update course", error);
+      alert("Failed to update course");
+    }
+  };
+
   return (
     <div className="space-y-8 p-6">
       <section>
@@ -184,19 +240,71 @@ export default function CoursesPage() {
               <tbody>
                 {courses.map((course) => (
                   <tr key={course.id} className="hover:bg-gray-50">
-                    <td className="border-b px-4 py-2">{course.code}</td>
-                    <td className="border-b px-4 py-2">{course.title}</td>
+                    <td className="border-b px-4 py-2">
+                      {editingId === course.id ? (
+                        <input
+                          type="text"
+                          name="code"
+                          value={editFormData.code}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                        />
+                      ) : (
+                        course.code
+                      )}
+                    </td>
+                    <td className="border-b px-4 py-2">
+                      {editingId === course.id ? (
+                        <input
+                          type="text"
+                          name="title"
+                          value={editFormData.title}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                        />
+                      ) : (
+                        course.title
+                      )}
+                    </td>
                     <td className="border-b px-4 py-2">
                       {course.university?.name ?? "N/A"}
                     </td>
                     <td className="border-b px-4 py-2">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(course.id)}
-                        className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
-                      >
-                        Delete
-                      </button>
+                      {editingId === course.id ? (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSaveClick(course.id)}
+                            className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700"
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCancelClick}
+                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleEditClick(course)}
+                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(course.id)}
+                            className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
