@@ -1,5 +1,6 @@
 'use client';
 
+import Link from "next/link";
 import {
   ChangeEvent,
   FormEvent,
@@ -350,7 +351,7 @@ export default function UsersPage() {
                           </button>
                         </div>
                       ) : (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             onClick={() => handleEditClick(user)}
@@ -365,6 +366,14 @@ export default function UsersPage() {
                           >
                             Delete
                           </button>
+                          {user.role === "TUTOR" && (
+                            <Link
+                              href={`/admin/users/${user.id}/manage-courses`}
+                              className="rounded bg-blue-50 px-3 py-1 text-blue-700 hover:bg-blue-100"
+                            >
+                              Manage Courses
+                            </Link>
+                          )}
                         </div>
                       )}
                     </td>

@@ -9,6 +9,36 @@ type Params = {
   }>;
 };
 
+export async function GET(request: Request, { params }: Params) {
+  try {
+    const { id } = await params;
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "User id is required." },
+        { status: 400 },
+      );
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id },
+      include: { university: true, teachableCourses: true },
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    return NextResponse.json(user, { status: 200 });
+  } catch (error) {
+    console.error("Failed to fetch user", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const { id } = await params;
