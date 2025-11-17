@@ -100,6 +100,26 @@ export default function CoursesPage() {
     }
   };
 
+  const handleDelete = async (id: string) => {
+    try {
+      const res = await fetch(`/api/courses/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        console.error("Failed to delete course", errorBody);
+        alert("Failed to delete course");
+        return;
+      }
+
+      setCourses((prev) => prev.filter((course) => course.id !== id));
+    } catch (error) {
+      console.error("Failed to delete course", error);
+      alert("Failed to delete course");
+    }
+  };
+
   return (
     <div className="space-y-8 p-6">
       <section>
@@ -158,6 +178,7 @@ export default function CoursesPage() {
                   <th className="border-b px-4 py-2 text-left">Code</th>
                   <th className="border-b px-4 py-2 text-left">Title</th>
                   <th className="border-b px-4 py-2 text-left">University</th>
+                  <th className="border-b px-4 py-2 text-left">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,6 +188,15 @@ export default function CoursesPage() {
                     <td className="border-b px-4 py-2">{course.title}</td>
                     <td className="border-b px-4 py-2">
                       {course.university?.name ?? "N/A"}
+                    </td>
+                    <td className="border-b px-4 py-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(course.id)}
+                        className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                      >
+                        Delete
+                      </button>
                     </td>
                   </tr>
                 ))}
