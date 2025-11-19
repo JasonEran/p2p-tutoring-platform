@@ -27,9 +27,7 @@ export default function ManageTutorCoursesPage() {
 
   const [tutor, setTutor] = useState<Tutor | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [selectedCourses, setSelectedCourses] = useState<Record<string, boolean>>(
-    {},
-  );
+  const [selectedCourses, setSelectedCourses] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -161,7 +159,7 @@ export default function ManageTutorCoursesPage() {
                   />
                   <div>
                     <p className="font-medium">
-                      {course.code} — {course.title}
+                      {course.code} - {course.title}
                     </p>
                     <p className="text-sm text-gray-500">
                       {course.university?.name ?? "N/A"}
