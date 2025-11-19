@@ -123,6 +123,26 @@ export default function SessionsPage() {
     });
   };
 
+  const handleDelete = async (id: string) => {
+    try {
+      const res = await fetch(`/api/sessions/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        console.error("Failed to delete session", errorBody);
+        alert("Failed to delete session.");
+        return;
+      }
+
+      setSessions((prev) => prev.filter((session) => session.id !== id));
+    } catch (error) {
+      console.error("Failed to delete session", error);
+      alert("Failed to delete session.");
+    }
+  };
+
   return (
     <div className="space-y-8 p-6">
       <section>
@@ -213,7 +233,18 @@ export default function SessionsPage() {
                     <td className="border-b px-4 py-2">
                       {formatDateTime(session.endTime)}
                     </td>
-                    <td className="border-b px-4 py-2">{session.status}</td>
+                    <td className="border-b px-4 py-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{session.status}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(session.id)}
+                          className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                        >
+                          Cancel / Delete
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
