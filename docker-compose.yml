@@ -3,7 +3,7 @@ version: '3.8'
 services:
   # 1. 本地 PostgreSQL 数据库 (模拟 阿里云 RDS for PG)
   db:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     container_name: local_postgres_db
     restart: always
     environment:

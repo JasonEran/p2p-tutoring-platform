@@ -59,6 +59,7 @@ type Course = {
   title: string;
   syllabusUrl?: string | null;
   syllabusText?: string | null;
+  embeddingReady?: boolean;
   university?: University | null;
 };
 
@@ -95,6 +96,11 @@ export default function CoursesPage() {
   const [analyzingCourseId, setAnalyzingCourseId] = useState<string | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [analyzeErrorCourseId, setAnalyzeErrorCourseId] = useState<string | null>(
+    null,
+  );
+  const [embeddingCourseId, setEmbeddingCourseId] = useState<string | null>(null);
+  const [embedError, setEmbedError] = useState<string | null>(null);
+  const [embedErrorCourseId, setEmbedErrorCourseId] = useState<string | null>(
     null,
   );
 
@@ -406,6 +412,37 @@ export default function CoursesPage() {
     }
   };
 
+  const handleEmbedCourse = async (id: string) => {
+    setEmbedError(null);
+    setEmbedErrorCourseId(null);
+    setEmbeddingCourseId(id);
+    try {
+      const res = await fetch(`/api/courses/${id}/embed`, {
+        method: "POST",
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        const message =
+          typeof errorBody?.error === "string"
+            ? errorBody.error
+            : "Failed to generate embedding.";
+        setEmbedError(message);
+        setEmbedErrorCourseId(id);
+        return;
+      }
+
+      await refreshCourses();
+    } catch (error) {
+      setEmbedError(
+        error instanceof Error ? error.message : "Failed to generate embedding.",
+      );
+      setEmbedErrorCourseId(id);
+    } finally {
+      setEmbeddingCourseId(null);
+    }
+  };
+
   return (
     <div className="space-y-8 bg-[var(--color-background)] p-6 text-[var(--color-text)]">
       <section>
@@ -553,6 +590,13 @@ export default function CoursesPage() {
                         const existingLink = buildSyllabusViewerUrl(
                           course.syllabusUrl,
                         );
+                        const hasSyllabusText = Boolean(course.syllabusText);
+                        const hasEmbedding = Boolean(course.embeddingReady);
+                        const embedButtonLabel = hasEmbedding
+                          ? "Re-Embed"
+                          : "Generate Embedding";
+                        const embedButtonBusy =
+                          embeddingCourseId === course.id;
 
                         if (!isEditing) {
                           return (
@@ -582,7 +626,9 @@ export default function CoursesPage() {
                                 ) : (
                                   <button
                                     type="button"
-                                    onClick={() => handleAnalyzeSyllabus(course.id)}
+                                    onClick={() =>
+                                      handleAnalyzeSyllabus(course.id)
+                                    }
                                     disabled={analyzingCourseId === course.id}
                                     className="rounded-md border border-[var(--color-border)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
                                   >
@@ -591,6 +637,23 @@ export default function CoursesPage() {
                                       : "Analyze Syllabus"}
                                   </button>
                                 )
+                              ) : null}
+                              {hasSyllabusText ? (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {hasEmbedding ? (
+                                    <span className="inline-flex items-center rounded-full bg-purple-50 px-3 py-0.5 text-xs font-semibold text-purple-700">
+                                      AI Ready
+                                    </span>
+                                  ) : null}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEmbedCourse(course.id)}
+                                    disabled={embedButtonBusy}
+                                    className="rounded-md border border-purple-200 px-3 py-1 text-xs font-medium text-purple-700 transition hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {embedButtonBusy ? "Embedding..." : embedButtonLabel}
+                                  </button>
+                                </div>
                               ) : null}
                               {course.syllabusText ? (
                                 <p
@@ -605,6 +668,12 @@ export default function CoursesPage() {
                                 analyzeErrorCourseId === course.id && (
                                   <p className="text-xs text-red-600">
                                     {analyzeError}
+                                  </p>
+                                )}
+                              {embedError &&
+                                embedErrorCourseId === course.id && (
+                                  <p className="text-xs text-red-600">
+                                    {embedError}
                                   </p>
                                 )}
                             </div>
@@ -709,6 +778,25 @@ export default function CoursesPage() {
                               )
                             ) : null}
                             {course.syllabusText ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {hasEmbedding ? (
+                                  <span className="inline-flex items-center rounded-full bg-purple-50 px-3 py-0.5 text-xs font-semibold text-purple-700">
+                                    AI Ready
+                                  </span>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() => handleEmbedCourse(course.id)}
+                                  disabled={embeddingCourseId === course.id}
+                                  className="rounded-md border border-purple-200 px-3 py-1 text-xs font-medium text-purple-700 transition hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {embeddingCourseId === course.id
+                                    ? "Embedding..."
+                                    : embedButtonLabel}
+                                </button>
+                              </div>
+                            ) : null}
+                            {course.syllabusText ? (
                               <p
                                 className="text-xs text-gray-500"
                                 title={course.syllabusText.slice(0, 200)}
@@ -721,6 +809,12 @@ export default function CoursesPage() {
                               analyzeErrorCourseId === course.id && (
                                 <p className="text-xs text-red-600">
                                   {analyzeError}
+                                </p>
+                              )}
+                            {embedError &&
+                              embedErrorCourseId === course.id && (
+                                <p className="text-xs text-red-600">
+                                  {embedError}
                                 </p>
                               )}
                           </div>

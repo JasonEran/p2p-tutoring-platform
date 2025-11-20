@@ -3,13 +3,15 @@
 
 // 1. 配置你的 Prisma 客户端
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 // 2. 配置你的数据库连接 (这会自动读取 .env.local 文件)
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
 }
 
 // --- Phase 1: B2B MVP 核心模型 ---
@@ -64,6 +66,8 @@ model Course {
   description String?
   syllabusUrl String?
   syllabusText String? @db.Text
+  embedding   Unsupported("vector(768)")?
+  embeddingReady Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

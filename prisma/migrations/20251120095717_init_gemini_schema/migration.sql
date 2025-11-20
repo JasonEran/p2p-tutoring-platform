@@ -1,3 +1,6 @@
+-- CreateExtension
+CREATE EXTENSION IF NOT EXISTS "vector";
+
 -- CreateEnum
 CREATE TYPE "UserRole" AS ENUM ('STUDENT', 'TUTOR', 'ADMIN');
 
@@ -18,6 +21,7 @@ CREATE TABLE "University" (
 CREATE TABLE "User" (
     "id" TEXT NOT NULL,
     "email" TEXT NOT NULL,
+    "password" TEXT,
     "name" TEXT,
     "role" "UserRole" NOT NULL DEFAULT 'STUDENT',
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -33,6 +37,9 @@ CREATE TABLE "Course" (
     "code" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "description" TEXT,
+    "syllabusUrl" TEXT,
+    "syllabusText" TEXT,
+    "embedding" vector(768),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     "universityId" TEXT NOT NULL,
