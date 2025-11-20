@@ -1,4 +1,5 @@
 import { Prisma, UserRole } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
@@ -34,10 +35,15 @@ export async function POST(request: Request) {
       typeof body?.universityId === "string"
         ? body.universityId.trim()
         : "";
+    const password =
+      typeof body?.password === "string" ? body.password : "";
 
-    if (!name || !email || !roleInput || !universityId) {
+    if (!name || !email || !roleInput || !universityId || !password) {
       return NextResponse.json(
-        { error: "name, email, role, and universityId are required." },
+        {
+          error:
+            "name, email, role, universityId, and password are required.",
+        },
         { status: 400 },
       );
     }
@@ -49,12 +55,15 @@ export async function POST(request: Request) {
       );
     }
 
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const user = await prisma.user.create({
       data: {
         name,
         email,
         role: roleInput as UserRole,
         universityId,
+        password: hashedPassword,
       },
       include: { university: true },
     });

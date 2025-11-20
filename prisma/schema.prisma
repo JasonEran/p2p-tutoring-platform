@@ -32,6 +32,7 @@ model University {
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
+  password  String?  // hashed credentials (optional for legacy data)
   name      String?
   role      UserRole @default(STUDENT) // 默认新用户是学生
   createdAt DateTime @default(now())
