@@ -4,12 +4,11 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 const MAX_QUERY_CHARS = 2000;
-const DEFAULT_LIMIT = 5;
-const MAX_LIMIT = 20;
+const MIN_SIMILARITY = 0.3;
+const RESULT_LIMIT = 5;
 
 type SearchRequest = {
   query?: string;
-  limit?: number;
 };
 
 export async function POST(request: Request) {
@@ -32,10 +31,6 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-
-    const limitInput =
-      typeof body?.limit === "number" ? Math.floor(body.limit) : DEFAULT_LIMIT;
-    const limit = Math.min(Math.max(limitInput, 1), MAX_LIMIT);
 
     const sanitized = query
       .replace(/\s+/g, " ")
@@ -64,28 +59,67 @@ export async function POST(request: Request) {
 
     const vectorLiteral = `[${embedding.join(",")}]`;
 
-    const results = await prisma.$queryRaw<
+    const scored = await prisma.$queryRaw<
       Array<{
         id: string;
-        title: string;
-        code: string;
-        syllabusText: string | null;
-        distance: number;
+        similarity: number;
       }>
     >`
-      SELECT
-        "id",
-        "title",
-        "code",
-        "syllabusText",
-        ("embedding" <=> ${vectorLiteral}::vector) AS "distance"
-      FROM "Course"
-      WHERE "embedding" IS NOT NULL
-      ORDER BY "distance" ASC
-      LIMIT ${limit}
+      SELECT *
+      FROM (
+        SELECT
+          "id",
+          1 - ("embedding" <=> ${vectorLiteral}::vector) AS "similarity"
+        FROM "Course"
+        WHERE "embedding" IS NOT NULL
+      ) AS scored
+      WHERE "similarity" > ${MIN_SIMILARITY}
+      ORDER BY "similarity" DESC
+      LIMIT ${RESULT_LIMIT}
     `;
 
-    return NextResponse.json({ results });
+    if (!scored.length) {
+      return NextResponse.json({ results: [] });
+    }
+
+    const ids = scored.map((course) => course.id);
+    const similarityMap = new Map(scored.map((c) => [c.id, c.similarity]));
+
+    const courses = await prisma.course.findMany({
+      where: { id: { in: ids } },
+      include: {
+        tutors: {
+          where: { role: "TUTOR" },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    const courseMap = new Map(courses.map((course) => [course.id, course]));
+
+    const hydrated = scored
+      .map((item) => {
+        const course = courseMap.get(item.id);
+        if (!course) {
+          return null;
+        }
+
+        return {
+          id: course.id,
+          code: course.code,
+          title: course.title,
+          syllabusText: course.syllabusText,
+          similarity: similarityMap.get(course.id) ?? 0,
+          tutors: course.tutors,
+        };
+      })
+      .filter(Boolean);
+
+    return NextResponse.json({ results: hydrated });
   } catch (error) {
     console.error("Failed to execute semantic search", error);
     return NextResponse.json(
