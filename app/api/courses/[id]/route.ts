@@ -22,7 +22,11 @@ export async function PATCH(request: Request, { params }: Params) {
 
     const body = await request.json().catch(() => null);
 
-    const updates: { code?: string; title?: string } = {};
+    const updates: {
+      code?: string;
+      title?: string;
+      syllabusUrl?: string | null;
+    } = {};
 
     if (typeof body?.code === "string") {
       const code = body.code.trim();
@@ -32,6 +36,11 @@ export async function PATCH(request: Request, { params }: Params) {
     if (typeof body?.title === "string") {
       const title = body.title.trim();
       if (title) updates.title = title;
+    }
+
+    if (typeof body?.syllabusUrl === "string") {
+      const syllabusUrl = body.syllabusUrl.trim();
+      updates.syllabusUrl = syllabusUrl || null;
     }
 
     if (Object.keys(updates).length === 0) {

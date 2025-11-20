@@ -62,6 +62,7 @@ model Course {
   code        String  // "CS101", "MATH-101"
   title       String  // "计算机科学导论"
   description String?
+  syllabusUrl String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

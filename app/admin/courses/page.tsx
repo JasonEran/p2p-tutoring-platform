@@ -16,6 +16,7 @@ type Course = {
   id: string;
   code: string;
   title: string;
+  syllabusUrl?: string | null;
   university?: University | null;
 };
 
@@ -25,12 +26,20 @@ export default function CoursesPage() {
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [universityId, setUniversityId] = useState("");
+  const [syllabusUrl, setSyllabusUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [isCreateUploadLoading, setIsCreateUploadLoading] = useState(false);
+  const [createUploadError, setCreateUploadError] = useState<string | null>(
+    null,
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editFormData, setEditFormData] = useState({
     code: "",
     title: "",
+    syllabusUrl: "",
   });
+  const [isEditUploadLoading, setIsEditUploadLoading] = useState(false);
+  const [editUploadError, setEditUploadError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -79,6 +88,72 @@ export default function CoursesPage() {
     }
   };
 
+  const uploadSyllabusFile = async (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch("/api/upload", {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (!response.ok || typeof data?.url !== "string") {
+      const errorMessage =
+        typeof data?.error === "string"
+          ? data.error
+          : "Failed to upload syllabus.";
+      throw new Error(errorMessage);
+    }
+
+    return data.url as string;
+  };
+
+  const handleCreateFileChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setCreateUploadError(null);
+    setIsCreateUploadLoading(true);
+
+    try {
+      const uploadedUrl = await uploadSyllabusFile(file);
+      setSyllabusUrl(uploadedUrl);
+    } catch (error) {
+      setCreateUploadError(
+        error instanceof Error ? error.message : "Failed to upload syllabus.",
+      );
+    } finally {
+      setIsCreateUploadLoading(false);
+      event.target.value = "";
+    }
+  };
+
+  const handleEditFileChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setEditUploadError(null);
+    setIsEditUploadLoading(true);
+
+    try {
+      const uploadedUrl = await uploadSyllabusFile(file);
+      setEditFormData((prev) => ({ ...prev, syllabusUrl: uploadedUrl }));
+    } catch (error) {
+      setEditUploadError(
+        error instanceof Error ? error.message : "Failed to upload syllabus.",
+      );
+    } finally {
+      setIsEditUploadLoading(false);
+      event.target.value = "";
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
@@ -87,7 +162,12 @@ export default function CoursesPage() {
       const res = await fetch("/api/courses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, title, universityId }),
+        body: JSON.stringify({
+          code,
+          title,
+          universityId,
+          syllabusUrl: syllabusUrl || undefined,
+        }),
       });
 
       if (!res.ok) {
@@ -98,6 +178,8 @@ export default function CoursesPage() {
 
       setCode("");
       setTitle("");
+      setSyllabusUrl("");
+      setCreateUploadError(null);
       if (universities.length) {
         setUniversityId(universities[0].id);
       }
@@ -135,12 +217,16 @@ export default function CoursesPage() {
     setEditFormData({
       code: course.code,
       title: course.title,
+      syllabusUrl: course.syllabusUrl ?? "",
     });
+    setEditUploadError(null);
   };
 
   const handleCancelClick = () => {
     setEditingId(null);
-    setEditFormData({ code: "", title: "" });
+    setEditFormData({ code: "", title: "", syllabusUrl: "" });
+    setEditUploadError(null);
+    setIsEditUploadLoading(false);
   };
 
   const handleEditFormChange = (
@@ -151,6 +237,7 @@ export default function CoursesPage() {
   };
 
   const handleSaveClick = async (id: string) => {
+    if (isEditUploadLoading) return;
     try {
       const res = await fetch(`/api/courses/${id}`, {
         method: "PATCH",
@@ -169,6 +256,7 @@ export default function CoursesPage() {
       setCourses((prev) =>
         prev.map((course) => (course.id === id ? updatedCourse : course)),
       );
+      setEditUploadError(null);
       handleCancelClick();
     } catch (error) {
       console.error("Failed to update course", error);
@@ -212,9 +300,37 @@ export default function CoursesPage() {
               </option>
             ))}
           </select>
+          <div className="space-y-1">
+            <label className="block text-sm font-medium text-gray-700">
+              Course Syllabus (PDF or DOCX)
+            </label>
+            <input
+              type="file"
+              accept=".pdf,.docx"
+              onChange={handleCreateFileChange}
+              disabled={isCreateUploadLoading}
+              className="w-full text-sm"
+            />
+            {isCreateUploadLoading && (
+              <p className="text-xs text-gray-500">Uploading...</p>
+            )}
+            {createUploadError && (
+              <p className="text-xs text-red-600">{createUploadError}</p>
+            )}
+            {syllabusUrl && (
+              <a
+                href={syllabusUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                View Syllabus
+              </a>
+            )}
+          </div>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || isCreateUploadLoading}
             className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
           >
             {submitting ? "Creating..." : "Create Course"}
@@ -234,6 +350,7 @@ export default function CoursesPage() {
                   <th className="border-b px-4 py-2 text-left">Code</th>
                   <th className="border-b px-4 py-2 text-left">Title</th>
                   <th className="border-b px-4 py-2 text-left">University</th>
+                  <th className="border-b px-4 py-2 text-left">Syllabus</th>
                   <th className="border-b px-4 py-2 text-left">Actions</th>
                 </tr>
               </thead>
@@ -271,11 +388,62 @@ export default function CoursesPage() {
                     </td>
                     <td className="border-b px-4 py-2">
                       {editingId === course.id ? (
+                        <div className="space-y-2 text-sm">
+                          <input
+                            type="file"
+                            accept=".pdf,.docx"
+                            onChange={handleEditFileChange}
+                            disabled={isEditUploadLoading}
+                            className="w-full text-xs"
+                          />
+                          {isEditUploadLoading && (
+                            <p className="text-xs text-gray-500">
+                              Uploading...
+                            </p>
+                          )}
+                          {editUploadError && (
+                            <p className="text-xs text-red-600">
+                              {editUploadError}
+                            </p>
+                          )}
+                          {editFormData.syllabusUrl ? (
+                            <a
+                              href={editFormData.syllabusUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-medium text-blue-600 hover:underline"
+                            >
+                              View Syllabus
+                            </a>
+                          ) : (
+                            <p className="text-xs text-gray-500">
+                              No syllabus uploaded.
+                            </p>
+                          )}
+                        </div>
+                      ) : course.syllabusUrl ? (
+                        <a
+                          href={course.syllabusUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm font-medium text-blue-600 hover:underline"
+                        >
+                          View Syllabus
+                        </a>
+                      ) : (
+                        <span className="text-sm text-gray-500">
+                          No syllabus
+                        </span>
+                      )}
+                    </td>
+                    <td className="border-b px-4 py-2">
+                      {editingId === course.id ? (
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={() => handleSaveClick(course.id)}
-                            className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700"
+                            disabled={isEditUploadLoading}
+                            className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             Save
                           </button>

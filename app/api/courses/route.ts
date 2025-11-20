@@ -27,6 +27,8 @@ export async function POST(request: Request) {
     const title = typeof body?.title === "string" ? body.title.trim() : "";
     const universityId =
       typeof body?.universityId === "string" ? body.universityId.trim() : "";
+    const syllabusUrl =
+      typeof body?.syllabusUrl === "string" ? body.syllabusUrl.trim() : "";
 
     if (!code || !title || !universityId) {
       return NextResponse.json(
@@ -36,7 +38,12 @@ export async function POST(request: Request) {
     }
 
     const course = await prisma.course.create({
-      data: { code, title, universityId },
+      data: {
+        code,
+        title,
+        universityId,
+        ...(syllabusUrl ? { syllabusUrl } : {}),
+      },
       include: { university: true },
     });
 
