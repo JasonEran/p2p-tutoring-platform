@@ -1,6 +1,12 @@
 'use client';
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  ChangeEvent,
+  FormEvent,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 type User = {
   id: string;
@@ -19,6 +25,8 @@ type Session = {
   tutor?: User | null;
 };
 
+const STATUS_OPTIONS = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
+
 export default function SessionsPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -27,6 +35,16 @@ export default function SessionsPage() {
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editFormData, setEditFormData] = useState<{
+    startTime: string;
+    endTime: string;
+    status: string;
+  }>({
+    startTime: "",
+    endTime: "",
+    status: "PENDING",
+  });
 
   useEffect(() => {
     const loadData = async () => {
@@ -143,6 +161,73 @@ export default function SessionsPage() {
     }
   };
 
+  const toDateTimeLocalValue = (value: string) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const handleEditClick = (session: Session) => {
+    setEditingId(session.id);
+    setEditFormData({
+      startTime: toDateTimeLocalValue(session.startTime),
+      endTime: toDateTimeLocalValue(session.endTime),
+      status: session.status ?? "PENDING",
+    });
+  };
+
+  const handleCancelClick = () => {
+    setEditingId(null);
+    setEditFormData({ startTime: "", endTime: "", status: "PENDING" });
+  };
+
+  const handleEditFormChange = (
+    event: ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => {
+    const { name, value } = event.target;
+    setEditFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSaveClick = async (id: string) => {
+    try {
+      const res = await fetch(`/api/sessions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          startTime: editFormData.startTime,
+          endTime: editFormData.endTime,
+          status: editFormData.status,
+        }),
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        console.error("Failed to update session", errorBody);
+        alert("Failed to update session.");
+        return;
+      }
+
+      const updatedSession = await res.json();
+      setSessions((prev) =>
+        prev.map((session) =>
+          session.id === id ? updatedSession : session,
+        ),
+      );
+      handleCancelClick();
+    } catch (error) {
+      console.error("Failed to update session", error);
+      alert("Failed to update session.");
+    }
+  };
+
   return (
     <div className="space-y-8 p-6">
       <section>
@@ -228,22 +313,84 @@ export default function SessionsPage() {
                       {session.tutor?.name ?? "Unknown Tutor"}
                     </td>
                     <td className="border-b px-4 py-2">
-                      {formatDateTime(session.startTime)}
+                      {editingId === session.id ? (
+                        <input
+                          type="datetime-local"
+                          name="startTime"
+                          value={editFormData.startTime}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                          required
+                        />
+                      ) : (
+                        formatDateTime(session.startTime)
+                      )}
                     </td>
                     <td className="border-b px-4 py-2">
-                      {formatDateTime(session.endTime)}
+                      {editingId === session.id ? (
+                        <input
+                          type="datetime-local"
+                          name="endTime"
+                          value={editFormData.endTime}
+                          onChange={handleEditFormChange}
+                          className="w-full rounded border px-2 py-1"
+                          required
+                        />
+                      ) : (
+                        formatDateTime(session.endTime)
+                      )}
                     </td>
                     <td className="border-b px-4 py-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span>{session.status}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(session.id)}
-                          className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
-                        >
-                          Cancel / Delete
-                        </button>
-                      </div>
+                      {editingId === session.id ? (
+                        <div className="space-y-2">
+                          <select
+                            name="status"
+                            value={editFormData.status}
+                            onChange={handleEditFormChange}
+                            className="w-full rounded border px-2 py-1"
+                          >
+                            {STATUS_OPTIONS.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSaveClick(session.id)}
+                              className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleCancelClick}
+                              className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{session.status}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleEditClick(session)}
+                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(session.id)}
+                            className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                          >
+                            Cancel / Delete
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
