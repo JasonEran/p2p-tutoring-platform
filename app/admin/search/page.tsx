@@ -1,5 +1,6 @@
 'use client';
 
+import Link from "next/link";
 import { FormEvent, useState } from "react";
 
 type SearchResult = {
@@ -141,14 +142,26 @@ export default function SemanticSearchPage() {
                     Available Tutors
                   </p>
                   {course.tutors?.length ? (
-                    <ul className="space-y-1 text-[var(--color-muted)]">
+                    <ul className="space-y-2 text-[var(--color-muted)]">
                       {course.tutors.map((tutor) => (
-                        <li key={tutor.id}>
-                          {tutor.name ?? "Unnamed Tutor"}
-                          <span className="text-xs text-gray-400">
-                            {" "}
-                            ({tutor.email})
-                          </span>
+                        <li
+                          key={tutor.id}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <div>
+                            <p className="font-medium text-[var(--color-text)]">
+                              {tutor.name ?? "Unnamed Tutor"}
+                            </p>
+                            <p className="text-xs text-gray-400">
+                              {tutor.email}
+                            </p>
+                          </div>
+                          <Link
+                            href={`/admin/sessions?tutorId=${tutor.id}`}
+                            className="rounded-lg bg-green-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-green-500"
+                          >
+                            Book Session
+                          </Link>
                         </li>
                       ))}
                     </ul>

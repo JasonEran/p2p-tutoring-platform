@@ -1,5 +1,6 @@
 'use client';
 
+import { useSearchParams } from "next/navigation";
 import {
   ChangeEvent,
   FormEvent,
@@ -28,6 +29,7 @@ type Session = {
 const STATUS_OPTIONS = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
 
 export default function SessionsPage() {
+  const searchParams = useSearchParams();
   const [users, setUsers] = useState<User[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [studentId, setStudentId] = useState("");
@@ -74,6 +76,13 @@ export default function SessionsPage() {
 
     loadData();
   }, []);
+
+  useEffect(() => {
+    const presetTutorId = searchParams?.get("tutorId");
+    if (presetTutorId) {
+      setTutorId(presetTutorId);
+    }
+  }, [searchParams]);
 
   const students = useMemo(
     () => users.filter((user) => user.role === "STUDENT"),
