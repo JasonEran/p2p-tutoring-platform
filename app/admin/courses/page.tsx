@@ -7,6 +7,47 @@ import {
   useState,
 } from "react";
 
+const OSS_BUCKET_NAME = process.env.NEXT_PUBLIC_OSS_BUCKET_NAME ?? "";
+
+const buildSyllabusViewerUrl = (value?: string | null) => {
+  if (!value) {
+    return "";
+  }
+
+  if (value.startsWith("/api/files")) {
+    return value;
+  }
+
+  if (!value.startsWith("http")) {
+    return `/api/files?key=${encodeURIComponent(value)}`;
+  }
+
+  try {
+    const parsed = new URL(value);
+    let path = parsed.pathname.replace(/^\/+/, "");
+
+    if (!path) {
+      return "";
+    }
+
+    if (OSS_BUCKET_NAME) {
+      const prefix = `${OSS_BUCKET_NAME}/`;
+      if (path.startsWith(prefix)) {
+        path = path.slice(prefix.length);
+      }
+    } else {
+      const segments = path.split("/");
+      if (segments.length > 1) {
+        path = segments.slice(1).join("/");
+      }
+    }
+
+    return `/api/files?key=${encodeURIComponent(path)}`;
+  } catch {
+    return value;
+  }
+};
+
 type University = {
   id: string;
   name: string;
@@ -17,6 +58,7 @@ type Course = {
   code: string;
   title: string;
   syllabusUrl?: string | null;
+  syllabusText?: string | null;
   university?: University | null;
 };
 
@@ -40,6 +82,21 @@ export default function CoursesPage() {
   });
   const [isEditUploadLoading, setIsEditUploadLoading] = useState(false);
   const [editUploadError, setEditUploadError] = useState<string | null>(null);
+  const [removingSyllabusId, setRemovingSyllabusId] = useState<string | null>(
+    null,
+  );
+  const [removeSyllabusError, setRemoveSyllabusError] = useState<
+    string | null
+  >(null);
+  const [removeSyllabusErrorCourseId, setRemoveSyllabusErrorCourseId] = useState<
+    string | null
+  >(null);
+  const [hasNewSyllabusUpload, setHasNewSyllabusUpload] = useState(false);
+  const [analyzingCourseId, setAnalyzingCourseId] = useState<string | null>(null);
+  const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const [analyzeErrorCourseId, setAnalyzeErrorCourseId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     const fetchData = async () => {
@@ -144,6 +201,7 @@ export default function CoursesPage() {
     try {
       const uploadedUrl = await uploadSyllabusFile(file);
       setEditFormData((prev) => ({ ...prev, syllabusUrl: uploadedUrl }));
+      setHasNewSyllabusUpload(true);
     } catch (error) {
       setEditUploadError(
         error instanceof Error ? error.message : "Failed to upload syllabus.",
@@ -157,6 +215,7 @@ export default function CoursesPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitting(true);
+    const normalizedSyllabusLink = buildSyllabusViewerUrl(syllabusUrl);
 
     try {
       const res = await fetch("/api/courses", {
@@ -166,7 +225,7 @@ export default function CoursesPage() {
           code,
           title,
           universityId,
-          syllabusUrl: syllabusUrl || undefined,
+          syllabusUrl: normalizedSyllabusLink || undefined,
         }),
       });
 
@@ -220,6 +279,7 @@ export default function CoursesPage() {
       syllabusUrl: course.syllabusUrl ?? "",
     });
     setEditUploadError(null);
+    setHasNewSyllabusUpload(false);
   };
 
   const handleCancelClick = () => {
@@ -227,6 +287,7 @@ export default function CoursesPage() {
     setEditFormData({ code: "", title: "", syllabusUrl: "" });
     setEditUploadError(null);
     setIsEditUploadLoading(false);
+    setHasNewSyllabusUpload(false);
   };
 
   const handleEditFormChange = (
@@ -239,10 +300,17 @@ export default function CoursesPage() {
   const handleSaveClick = async (id: string) => {
     if (isEditUploadLoading) return;
     try {
+      const payload = {
+        ...editFormData,
+        syllabusUrl: editFormData.syllabusUrl
+          ? buildSyllabusViewerUrl(editFormData.syllabusUrl)
+          : "",
+      };
+
       const res = await fetch(`/api/courses/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editFormData),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
@@ -257,6 +325,7 @@ export default function CoursesPage() {
         prev.map((course) => (course.id === id ? updatedCourse : course)),
       );
       setEditUploadError(null);
+      setHasNewSyllabusUpload(false);
       handleCancelClick();
     } catch (error) {
       console.error("Failed to update course", error);
@@ -264,17 +333,95 @@ export default function CoursesPage() {
     }
   };
 
+  const handleRemoveSyllabus = async (id: string) => {
+    setRemoveSyllabusError(null);
+    setRemoveSyllabusErrorCourseId(null);
+    setRemovingSyllabusId(id);
+    try {
+      const res = await fetch(`/api/courses/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ syllabusUrl: "", syllabusText: "" }),
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        const message =
+          typeof errorBody?.error === "string"
+            ? errorBody.error
+            : "Failed to remove syllabus.";
+        setRemoveSyllabusError(message);
+        setRemoveSyllabusErrorCourseId(id);
+        return;
+      }
+
+      const updatedCourse = await res.json();
+      setCourses((prev) =>
+        prev.map((course) => (course.id === id ? updatedCourse : course)),
+      );
+      if (editingId === id) {
+        setEditFormData((prev) => ({ ...prev, syllabusUrl: "" }));
+        setHasNewSyllabusUpload(false);
+      }
+      setRemoveSyllabusError(null);
+      setRemoveSyllabusErrorCourseId(null);
+    } catch (error) {
+      setRemoveSyllabusError(
+        error instanceof Error ? error.message : "Failed to remove syllabus.",
+      );
+      setRemoveSyllabusErrorCourseId(id);
+    } finally {
+      setRemovingSyllabusId(null);
+    }
+  };
+
+  const handleAnalyzeSyllabus = async (id: string) => {
+    setAnalyzeError(null);
+    setAnalyzeErrorCourseId(null);
+    setAnalyzingCourseId(id);
+    try {
+      const res = await fetch(`/api/courses/${id}/parse`, {
+        method: "POST",
+      });
+
+      if (!res.ok) {
+        const errorBody = await res.json().catch(() => ({}));
+        const message =
+          typeof errorBody?.error === "string"
+            ? errorBody.error
+            : "Failed to analyze syllabus.";
+        setAnalyzeError(message);
+        setAnalyzeErrorCourseId(id);
+        return;
+      }
+
+      await refreshCourses();
+    } catch (error) {
+      setAnalyzeError(
+        error instanceof Error ? error.message : "Failed to analyze syllabus.",
+      );
+      setAnalyzeErrorCourseId(id);
+    } finally {
+      setAnalyzingCourseId(null);
+    }
+  };
+
   return (
-    <div className="space-y-8 p-6">
+    <div className="space-y-8 bg-[var(--color-background)] p-6 text-[var(--color-text)]">
       <section>
-        <h2 className="text-xl font-semibold mb-4">Create New Course</h2>
-        <form onSubmit={handleSubmit} className="space-y-3 max-w-md">
+        <h2 className="mb-4 text-xl font-semibold text-gray-900">
+          Create New Course
+        </h2>
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-3 rounded-lg bg-[var(--color-surface)] p-5 shadow-sm"
+        >
           <input
             type="text"
             placeholder="Course Code (e.g., CS101)"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-full rounded border px-3 py-2"
+            className="w-full rounded-md border border-gray-300 bg-white p-2 text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
             required
           />
           <input
@@ -282,13 +429,13 @@ export default function CoursesPage() {
             placeholder="Course Title (e.g., Intro to CS)"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded border px-3 py-2"
+            className="w-full rounded-md border border-gray-300 bg-white p-2 text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
             required
           />
           <select
             value={universityId}
             onChange={(e) => setUniversityId(e.target.value)}
-            className="w-full rounded border px-3 py-2"
+            className="w-full rounded-md border border-gray-300 bg-white p-2 text-gray-900 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
             required
           >
             <option value="" disabled>
@@ -300,8 +447,8 @@ export default function CoursesPage() {
               </option>
             ))}
           </select>
-          <div className="space-y-1">
-            <label className="block text-sm font-medium text-gray-700">
+          <div className="space-y-1 text-gray-900">
+            <label className="block text-sm font-medium text-gray-900">
               Course Syllabus (PDF or DOCX)
             </label>
             <input
@@ -309,20 +456,22 @@ export default function CoursesPage() {
               accept=".pdf,.docx"
               onChange={handleCreateFileChange}
               disabled={isCreateUploadLoading}
-              className="w-full text-sm"
+              className="w-full rounded-md border border-dashed border-gray-300 bg-white p-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
             />
             {isCreateUploadLoading && (
-              <p className="text-xs text-gray-500">Uploading...</p>
+              <p className="text-xs text-gray-600">Uploading...</p>
             )}
             {createUploadError && (
-              <p className="text-xs text-red-600">{createUploadError}</p>
+              <p className="text-xs font-medium text-red-600">
+                {createUploadError}
+              </p>
             )}
-            {syllabusUrl && (
+            {buildSyllabusViewerUrl(syllabusUrl) && (
               <a
-                href={syllabusUrl}
+                href={buildSyllabusViewerUrl(syllabusUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-medium text-blue-600 hover:underline"
+                className="text-xs font-medium text-[var(--color-accent)] hover:underline"
               >
                 View Syllabus
               </a>
@@ -331,7 +480,7 @@ export default function CoursesPage() {
           <button
             type="submit"
             disabled={submitting || isCreateUploadLoading}
-            className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+            className="w-full rounded-md bg-[var(--color-primary)] px-4 py-2 font-medium text-white transition hover:bg-[#111827] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? "Creating..." : "Create Course"}
           </button>
@@ -339,118 +488,260 @@ export default function CoursesPage() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold mb-4">Existing Courses</h2>
+        <h2 className="mb-4 text-xl font-semibold text-gray-900">
+          Existing Courses
+        </h2>
         {courses.length === 0 ? (
-          <p>No courses found.</p>
+          <p className="text-gray-700">No courses found.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full border border-gray-200">
-              <thead className="bg-gray-50">
+          <div className="overflow-x-auto rounded-lg bg-[var(--color-surface)] shadow-sm">
+            <table className="min-w-full text-left text-sm text-gray-800">
+              <thead className="bg-gray-100 text-gray-900">
                 <tr>
-                  <th className="border-b px-4 py-2 text-left">Code</th>
-                  <th className="border-b px-4 py-2 text-left">Title</th>
-                  <th className="border-b px-4 py-2 text-left">University</th>
-                  <th className="border-b px-4 py-2 text-left">Syllabus</th>
-                  <th className="border-b px-4 py-2 text-left">Actions</th>
+                  <th className="border-b border-gray-200 px-4 py-3 text-sm font-semibold">
+                    Code
+                  </th>
+                  <th className="border-b border-gray-200 px-4 py-3 text-sm font-semibold">
+                    Title
+                  </th>
+                  <th className="border-b border-gray-200 px-4 py-3 text-sm font-semibold">
+                    University
+                  </th>
+                  <th className="border-b border-gray-200 px-4 py-3 text-sm font-semibold">
+                    Syllabus
+                  </th>
+                  <th className="border-b border-gray-200 px-4 py-3 text-sm font-semibold">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {courses.map((course) => (
-                  <tr key={course.id} className="hover:bg-gray-50">
-                    <td className="border-b px-4 py-2">
+                  <tr key={course.id} className="border-b border-gray-100">
+                    <td className="px-4 py-3 text-gray-800">
                       {editingId === course.id ? (
                         <input
                           type="text"
                           name="code"
                           value={editFormData.code}
                           onChange={handleEditFormChange}
-                          className="w-full rounded border px-2 py-1"
+                          className="w-full rounded-md border border-gray-300 bg-white p-2 text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
                         />
                       ) : (
                         course.code
                       )}
                     </td>
-                    <td className="border-b px-4 py-2">
+                    <td className="px-4 py-3 text-gray-800">
                       {editingId === course.id ? (
                         <input
                           type="text"
                           name="title"
                           value={editFormData.title}
                           onChange={handleEditFormChange}
-                          className="w-full rounded border px-2 py-1"
+                          className="w-full rounded-md border border-gray-300 bg-white p-2 text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
                         />
                       ) : (
                         course.title
                       )}
                     </td>
-                    <td className="border-b px-4 py-2">
+                    <td className="px-4 py-3 text-gray-800">
                       {course.university?.name ?? "N/A"}
                     </td>
-                    <td className="border-b px-4 py-2">
-                      {editingId === course.id ? (
-                        <div className="space-y-2 text-sm">
-                          <input
-                            type="file"
-                            accept=".pdf,.docx"
-                            onChange={handleEditFileChange}
-                            disabled={isEditUploadLoading}
-                            className="w-full text-xs"
-                          />
-                          {isEditUploadLoading && (
-                            <p className="text-xs text-gray-500">
-                              Uploading...
-                            </p>
-                          )}
-                          {editUploadError && (
-                            <p className="text-xs text-red-600">
-                              {editUploadError}
-                            </p>
-                          )}
-                          {editFormData.syllabusUrl ? (
-                            <a
-                              href={editFormData.syllabusUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-medium text-blue-600 hover:underline"
-                            >
-                              View Syllabus
-                            </a>
-                          ) : (
-                            <p className="text-xs text-gray-500">
-                              No syllabus uploaded.
-                            </p>
-                          )}
-                        </div>
-                      ) : course.syllabusUrl ? (
-                        <a
-                          href={course.syllabusUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm font-medium text-blue-600 hover:underline"
-                        >
-                          View Syllabus
-                        </a>
-                      ) : (
-                        <span className="text-sm text-gray-500">
-                          No syllabus
-                        </span>
-                      )}
+                    <td className="px-4 py-3 text-gray-800">
+                      {(() => {
+                        const isEditing = editingId === course.id;
+                        const existingLink = buildSyllabusViewerUrl(
+                          course.syllabusUrl,
+                        );
+
+                        if (!isEditing) {
+                          return (
+                            <div className="space-y-2">
+                              {existingLink ? (
+                                <a
+                                  href={existingLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-sm font-medium text-[var(--color-accent)] hover:underline"
+                                >
+                                  View Syllabus
+                                </a>
+                              ) : (
+                                <span className="text-sm text-gray-500">
+                                  No syllabus
+                                </span>
+                              )}
+                              {course.syllabusUrl ? (
+                                course.syllabusText ? (
+                                  <span
+                                    title={course.syllabusText.slice(0, 100)}
+                                    className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700"
+                                  >
+                                    Analyzed
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAnalyzeSyllabus(course.id)}
+                                    disabled={analyzingCourseId === course.id}
+                                    className="rounded-md border border-[var(--color-border)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {analyzingCourseId === course.id
+                                      ? "Analyzing..."
+                                      : "Analyze Syllabus"}
+                                  </button>
+                                )
+                              ) : null}
+                              {course.syllabusText ? (
+                                <p
+                                  className="text-xs text-gray-500"
+                                  title={course.syllabusText.slice(0, 200)}
+                                >
+                                  {course.syllabusText.slice(0, 100)}
+                                  {course.syllabusText.length > 100 ? "…" : ""}
+                                </p>
+                              ) : null}
+                              {analyzeError &&
+                                analyzeErrorCourseId === course.id && (
+                                  <p className="text-xs text-red-600">
+                                    {analyzeError}
+                                  </p>
+                                )}
+                            </div>
+                          );
+                        }
+
+                        const newUploadLink = buildSyllabusViewerUrl(
+                          editFormData.syllabusUrl,
+                        );
+                        const showNewUpload =
+                          hasNewSyllabusUpload &&
+                          !!newUploadLink &&
+                          newUploadLink !== existingLink;
+
+                        return (
+                          <div className="space-y-3 text-sm text-gray-900">
+                            <input
+                              type="file"
+                              accept=".pdf,.docx"
+                              onChange={handleEditFileChange}
+                              disabled={isEditUploadLoading}
+                              className="w-full rounded-md border border-dashed border-gray-300 bg-white p-2 text-xs text-gray-900 placeholder:text-gray-500 focus:border-[var(--color-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]/30"
+                            />
+                            {isEditUploadLoading && (
+                              <p className="text-xs text-gray-600">
+                                Uploading...
+                              </p>
+                            )}
+                            {editUploadError && (
+                              <p className="text-xs text-red-600">
+                                {editUploadError}
+                              </p>
+                            )}
+                            {showNewUpload && newUploadLink ? (
+                              <div className="rounded-lg bg-[var(--color-accent-soft)]/80 p-2 text-xs text-[var(--color-accent)]">
+                                <a
+                                  href={newUploadLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-medium hover:underline"
+                                >
+                                  Preview newly uploaded syllabus
+                                </a>
+                              </div>
+                            ) : null}
+                            <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-3">
+                              <p className="text-xs uppercase tracking-wide text-gray-500">
+                                Uploaded Files
+                              </p>
+                              {existingLink ? (
+                                <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+                                  <a
+                                    href={existingLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-medium text-[var(--color-accent)] hover:underline"
+                                  >
+                                    View current syllabus
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveSyllabus(course.id)}
+                                    disabled={removingSyllabusId === course.id}
+                                    className="rounded-md border border-transparent bg-red-50 px-2 py-1 text-[11px] font-medium text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {removingSyllabusId === course.id
+                                      ? "Removing..."
+                                      : "Remove"}
+                                  </button>
+                                </div>
+                              ) : (
+                                <p className="mt-2 text-xs text-gray-500">
+                                  No syllabus uploaded for this course.
+                                </p>
+                              )}
+                            {removeSyllabusError &&
+                              removeSyllabusErrorCourseId === course.id && (
+                                <p className="mt-2 text-xs text-red-600">
+                                  {removeSyllabusError}
+                                </p>
+                              )}
+                            </div>
+                            {course.syllabusUrl ? (
+                              course.syllabusText ? (
+                                <span
+                                  title={course.syllabusText.slice(0, 100)}
+                                  className="inline-flex items-center rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700"
+                                >
+                                  Analyzed
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAnalyzeSyllabus(course.id)}
+                                  disabled={analyzingCourseId === course.id}
+                                  className="rounded-md border border-[var(--color-border)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {analyzingCourseId === course.id
+                                    ? "Analyzing..."
+                                    : "Analyze Syllabus"}
+                                </button>
+                              )
+                            ) : null}
+                            {course.syllabusText ? (
+                              <p
+                                className="text-xs text-gray-500"
+                                title={course.syllabusText.slice(0, 200)}
+                              >
+                                {course.syllabusText.slice(0, 100)}
+                                {course.syllabusText.length > 100 ? "…" : ""}
+                              </p>
+                            ) : null}
+                            {analyzeError &&
+                              analyzeErrorCourseId === course.id && (
+                                <p className="text-xs text-red-600">
+                                  {analyzeError}
+                                </p>
+                              )}
+                          </div>
+                        );
+                      })()}
                     </td>
-                    <td className="border-b px-4 py-2">
+                    <td className="px-4 py-3 text-gray-800">
                       {editingId === course.id ? (
                         <div className="flex gap-2">
                           <button
                             type="button"
                             onClick={() => handleSaveClick(course.id)}
                             disabled={isEditUploadLoading}
-                            className="rounded bg-green-600 px-3 py-1 text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="rounded-md bg-green-600 px-3 py-1 text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             Save
                           </button>
                           <button
                             type="button"
                             onClick={handleCancelClick}
-                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                            className="rounded-md bg-gray-200 px-3 py-1 text-gray-900 transition hover:bg-gray-300"
                           >
                             Cancel
                           </button>
@@ -460,14 +751,14 @@ export default function CoursesPage() {
                           <button
                             type="button"
                             onClick={() => handleEditClick(course)}
-                            className="rounded bg-gray-200 px-3 py-1 text-gray-800 hover:bg-gray-300"
+                            className="rounded-md bg-gray-200 px-3 py-1 text-gray-900 transition hover:bg-gray-300"
                           >
                             Edit
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(course.id)}
-                            className="rounded bg-red-600 px-3 py-1 text-white hover:bg-red-700"
+                            className="rounded-md bg-red-600 px-3 py-1 text-white transition hover:bg-red-500"
                           >
                             Delete
                           </button>

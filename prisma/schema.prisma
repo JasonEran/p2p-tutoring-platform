@@ -63,6 +63,7 @@ model Course {
   title       String  // "计算机科学导论"
   description String?
   syllabusUrl String?
+  syllabusText String? @db.Text
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

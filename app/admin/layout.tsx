@@ -5,7 +5,7 @@ import Link from "next/link";
 import { signOut } from "next-auth/react";
 
 const navLinkBase =
-  "rounded px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-900";
+  "rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-text)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-primary)]";
 
 export default function AdminLayout({
   children,
@@ -13,10 +13,17 @@ export default function AdminLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text)]">
       <div className="flex min-h-screen">
-        <aside className="flex w-60 flex-col gap-4 border-r border-gray-200 bg-white px-4 py-6 shadow-sm">
-          <h1 className="text-lg font-semibold text-gray-900">Admin Panel</h1>
+        <aside className="flex w-64 flex-col gap-4 border-r border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-6 shadow-sm">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-[var(--color-muted)]">
+              Platform
+            </p>
+            <h1 className="text-xl font-semibold text-[var(--color-primary)]">
+              Admin Console
+            </h1>
+          </div>
 
           <nav className="flex flex-col gap-2">
             <Link className={navLinkBase} href="/admin">
@@ -36,9 +43,9 @@ export default function AdminLayout({
             </Link>
           </nav>
 
-          <div className="mt-auto">
+          <div className="mt-auto border-t border-[var(--color-border)] pt-4">
             <button
-              className="w-full rounded bg-red-500 px-3 py-2 text-sm font-medium text-white hover:bg-red-400 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2"
+              className="w-full rounded-xl bg-[var(--color-primary)] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#111827] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/30"
               onClick={() => signOut({ callbackUrl: "/login" })}
               type="button"
             >

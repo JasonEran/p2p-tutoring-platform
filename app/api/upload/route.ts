@@ -1,60 +1,52 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  CreateBucketCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  type S3Client,
+} from "@aws-sdk/client-s3";
 import { randomUUID } from "crypto";
 import { Buffer } from "node:buffer";
 import { NextResponse } from "next/server";
 
+import { getOssClient } from "@/lib/oss";
+
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
-type OssConfig = {
-  endpoint: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  bucket: string;
-  region: string;
-};
+let bucketVerified = false;
 
-let cachedConfig: OssConfig | null = null;
-let cachedClient: S3Client | null = null;
+async function ensureBucket(client: S3Client, bucket: string) {
+  if (bucketVerified) {
+    return;
+  }
 
-function loadOssConfig(): OssConfig {
-  const endpoint = process.env.OSS_ENDPOINT;
-  const accessKeyId = process.env.OSS_ACCESS_KEY;
-  const secretAccessKey = process.env.OSS_SECRET_KEY;
-  const bucket = process.env.OSS_BUCKET_NAME;
-
-  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket) {
-    throw new Error(
-      "Missing OSS configuration. Please ensure OSS_ENDPOINT, OSS_ACCESS_KEY, OSS_SECRET_KEY, and OSS_BUCKET_NAME are set.",
+  try {
+    await client.send(
+      new HeadBucketCommand({
+        Bucket: bucket,
+      }),
     );
+    bucketVerified = true;
+  } catch (error) {
+    const err = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+    const isMissing =
+      err?.name === "NotFound" ||
+      err?.Code === "NoSuchBucket" ||
+      err?.$metadata?.httpStatusCode === 404;
+
+    if (isMissing) {
+      await client.send(
+        new CreateBucketCommand({
+          Bucket: bucket,
+        }),
+      );
+      bucketVerified = true;
+      return;
+    }
+
+    const message =
+      error instanceof Error ? error.message : "Failed to verify bucket.";
+    throw new Error(message);
   }
-
-  return {
-    endpoint,
-    accessKeyId,
-    secretAccessKey,
-    bucket,
-    region: process.env.OSS_REGION || "us-east-1",
-  };
-}
-
-function getClientAndConfig() {
-  if (!cachedConfig) {
-    cachedConfig = loadOssConfig();
-  }
-
-  if (!cachedClient) {
-    cachedClient = new S3Client({
-      region: cachedConfig.region,
-      endpoint: cachedConfig.endpoint,
-      forcePathStyle: true,
-      credentials: {
-        accessKeyId: cachedConfig.accessKeyId,
-        secretAccessKey: cachedConfig.secretAccessKey,
-      },
-    });
-  }
-
-  return { client: cachedClient, config: cachedConfig };
 }
 
 export async function POST(request: Request) {
@@ -76,7 +68,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const { client, config } = getClientAndConfig();
+    const { client, config } = getOssClient();
+
+    await ensureBucket(client, config.bucket);
 
     const originalName =
       (typeof File !== "undefined" && file instanceof File && file.name) ||
@@ -96,6 +90,7 @@ export async function POST(request: Request) {
       Body: fileBuffer,
       ContentLength: fileBuffer.length,
       ContentType: file.type || "application/octet-stream",
+      ACL: "public-read",
     });
 
     await client.send(putCommand);
@@ -104,9 +99,13 @@ export async function POST(request: Request) {
       process.env.OSS_PUBLIC_URL?.replace(/\/$/, "") ||
       config.endpoint.replace(/\/$/, "");
 
-    const fileUrl = `${baseUrl}/${config.bucket}/${objectKey}`;
+    const publicUrl = `${baseUrl}/${config.bucket}/${objectKey}`;
+    const proxyUrl = `/api/files?key=${encodeURIComponent(objectKey)}`;
 
-    return NextResponse.json({ url: fileUrl }, { status: 201 });
+    return NextResponse.json(
+      { url: proxyUrl, key: objectKey, publicUrl },
+      { status: 201 },
+    );
   } catch (error) {
     console.error("Upload failed", error);
     const message =

@@ -259,7 +259,7 @@ export default function UsersPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+            className="rounded bg-[var(--color-primary)] px-4 py-2 text-white transition hover:bg-[#111827] disabled:opacity-50"
           >
             {submitting ? "Creating..." : "Create User"}
           </button>
@@ -369,7 +369,7 @@ export default function UsersPage() {
                           {user.role === "TUTOR" && (
                             <Link
                               href={`/admin/users/${user.id}/manage-courses`}
-                              className="rounded bg-blue-50 px-3 py-1 text-blue-700 hover:bg-blue-100"
+                              className="rounded bg-[var(--color-accent-soft)] px-3 py-1 text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)]/80"
                             >
                               Manage Courses
                             </Link>

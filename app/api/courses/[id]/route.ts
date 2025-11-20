@@ -26,6 +26,7 @@ export async function PATCH(request: Request, { params }: Params) {
       code?: string;
       title?: string;
       syllabusUrl?: string | null;
+      syllabusText?: string | null;
     } = {};
 
     if (typeof body?.code === "string") {
@@ -41,6 +42,11 @@ export async function PATCH(request: Request, { params }: Params) {
     if (typeof body?.syllabusUrl === "string") {
       const syllabusUrl = body.syllabusUrl.trim();
       updates.syllabusUrl = syllabusUrl || null;
+    }
+
+    if (typeof body?.syllabusText === "string") {
+      const syllabusText = body.syllabusText.trim();
+      updates.syllabusText = syllabusText || null;
     }
 
     if (Object.keys(updates).length === 0) {

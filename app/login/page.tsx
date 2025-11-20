@@ -36,32 +36,36 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-8 shadow-md">
-        <h1 className="mb-6 text-center text-2xl font-semibold text-gray-900">
-          Admin Login
+    <div className="flex min-h-screen items-center justify-center bg-[var(--color-background)] px-4 py-10">
+      <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-xl">
+        <h1 className="mb-2 text-center text-3xl font-semibold text-[var(--color-primary)]">
+          Admin Workspace
         </h1>
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div>
+        <p className="mb-8 text-center text-sm text-[var(--color-muted)]">
+          Sign in with your platform credentials to access the dashboard.
+        </p>
+        <form className="space-y-5" onSubmit={handleSubmit}>
+          <div className="space-y-2">
             <label
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="text-sm font-medium text-[var(--color-text)]"
               htmlFor="email"
             >
-              Email
+              Email Address
             </label>
             <input
               id="email"
               type="email"
-              className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] shadow-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
               autoComplete="email"
+              placeholder="you@university.edu"
             />
           </div>
-          <div>
+          <div className="space-y-2">
             <label
-              className="mb-1 block text-sm font-medium text-gray-700"
+              className="text-sm font-medium text-[var(--color-text)]"
               htmlFor="password"
             >
               Password
@@ -69,19 +73,20 @@ export default function LoginPage() {
             <input
               id="password"
               type="password"
-              className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text)] shadow-sm focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
               autoComplete="current-password"
+              placeholder="••••••••"
             />
           </div>
           <button
             type="submit"
-            className="w-full rounded bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+            className="w-full rounded-xl bg-[var(--color-primary)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#111827] disabled:cursor-not-allowed"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "Signing In..." : "Sign In"}
+            {isSubmitting ? "Signing In..." : "Continue"}
           </button>
           {error ? (
             <p className="text-sm font-medium text-red-600">{error}</p>

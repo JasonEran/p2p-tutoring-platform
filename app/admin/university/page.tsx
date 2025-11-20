@@ -264,7 +264,7 @@ export default function CreateUniversityPage() {
         <button
           type="submit"
           disabled={loading}
-          className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-60"
+        className="rounded bg-[var(--color-primary)] px-4 py-2 text-white transition hover:bg-[#111827] disabled:opacity-60"
         >
           {loading ? "Submitting..." : "Create University"}
         </button>
