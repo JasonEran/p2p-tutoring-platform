@@ -157,7 +157,7 @@ export default function SemanticSearchPage() {
                             </p>
                           </div>
                           <Link
-                            href={`/admin/sessions?tutorId=${tutor.id}`}
+                            href={`/admin/sessions?tutorId=${tutor.id}&courseId=${course.id}`}
                             className="rounded-lg bg-green-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-green-500"
                           >
                             Book Session

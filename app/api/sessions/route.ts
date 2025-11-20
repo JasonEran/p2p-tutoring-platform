@@ -8,6 +8,7 @@ export async function GET(request: Request) {
       include: {
         student: true,
         tutor: true,
+        course: true,
       },
       orderBy: {
         startTime: "desc",
@@ -31,14 +32,19 @@ export async function POST(request: Request) {
       typeof body?.studentId === "string" ? body.studentId.trim() : "";
     const tutorId =
       typeof body?.tutorId === "string" ? body.tutorId.trim() : "";
+    const courseId =
+      typeof body?.courseId === "string" ? body.courseId.trim() : "";
     const startTimeRaw =
       typeof body?.startTime === "string" ? body.startTime.trim() : "";
     const endTimeRaw =
       typeof body?.endTime === "string" ? body.endTime.trim() : "";
 
-    if (!studentId || !tutorId || !startTimeRaw || !endTimeRaw) {
+    if (!studentId || !tutorId || !courseId || !startTimeRaw || !endTimeRaw) {
       return NextResponse.json(
-        { error: "studentId, tutorId, startTime, and endTime are required." },
+        {
+          error:
+            "studentId, tutorId, courseId, startTime, and endTime are required.",
+        },
         { status: 400 },
       );
     }
@@ -57,12 +63,14 @@ export async function POST(request: Request) {
       data: {
         studentId,
         tutorId,
+        courseId,
         startTime,
         endTime,
       },
       include: {
         student: true,
         tutor: true,
+        course: true,
       },
     });
 

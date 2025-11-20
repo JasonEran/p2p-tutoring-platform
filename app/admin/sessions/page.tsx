@@ -15,15 +15,23 @@ type User = {
   role: string;
 };
 
+type Course = {
+  id: string;
+  title: string;
+  code: string;
+};
+
 type Session = {
   id: string;
   studentId: string;
   tutorId: string;
+  courseId: string;
   startTime: string;
   endTime: string;
   status: string;
   student?: User | null;
   tutor?: User | null;
+  course?: Course | null;
 };
 
 const STATUS_OPTIONS = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
@@ -31,9 +39,11 @@ const STATUS_OPTIONS = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
 export default function SessionsPage() {
   const searchParams = useSearchParams();
   const [users, setUsers] = useState<User[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [studentId, setStudentId] = useState("");
   const [tutorId, setTutorId] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState("");
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -51,8 +61,9 @@ export default function SessionsPage() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [usersRes, sessionsRes] = await Promise.all([
+        const [usersRes, coursesRes, sessionsRes] = await Promise.all([
           fetch("/api/users"),
+          fetch("/api/courses"),
           fetch("/api/sessions"),
         ]);
 
@@ -61,6 +72,13 @@ export default function SessionsPage() {
           setUsers(usersData);
         } else {
           console.error("Failed to fetch users");
+        }
+
+        if (coursesRes.ok) {
+          const coursesData = await coursesRes.json();
+          setCourses(coursesData);
+        } else {
+          console.error("Failed to fetch courses");
         }
 
         if (sessionsRes.ok) {
@@ -79,8 +97,12 @@ export default function SessionsPage() {
 
   useEffect(() => {
     const presetTutorId = searchParams?.get("tutorId");
+    const presetCourseId = searchParams?.get("courseId");
     if (presetTutorId) {
       setTutorId(presetTutorId);
+    }
+    if (presetCourseId) {
+      setSelectedCourseId(presetCourseId);
     }
   }, [searchParams]);
 
@@ -115,7 +137,13 @@ export default function SessionsPage() {
       const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentId, tutorId, startTime, endTime }),
+        body: JSON.stringify({
+          studentId,
+          tutorId,
+          courseId: selectedCourseId,
+          startTime,
+          endTime,
+        }),
       });
 
       if (!res.ok) {
@@ -127,6 +155,7 @@ export default function SessionsPage() {
 
       setStudentId("");
       setTutorId("");
+      setSelectedCourseId("");
       setStartTime("");
       setEndTime("");
       await refreshSessions();
@@ -272,6 +301,21 @@ export default function SessionsPage() {
               </option>
             ))}
           </select>
+          <select
+            value={selectedCourseId}
+            onChange={(e) => setSelectedCourseId(e.target.value)}
+            className="w-full rounded border px-3 py-2"
+            required
+          >
+            <option value="" disabled>
+              Select Course
+            </option>
+            {courses.map((course) => (
+              <option key={course.id} value={course.id}>
+                {course.code} - {course.title}
+              </option>
+            ))}
+          </select>
           <input
             type="datetime-local"
             value={startTime}
@@ -307,6 +351,7 @@ export default function SessionsPage() {
                 <tr>
                   <th className="border-b px-4 py-2 text-left">Student</th>
                   <th className="border-b px-4 py-2 text-left">Tutor</th>
+                  <th className="border-b px-4 py-2 text-left">Course</th>
                   <th className="border-b px-4 py-2 text-left">Start Time</th>
                   <th className="border-b px-4 py-2 text-left">End Time</th>
                   <th className="border-b px-4 py-2 text-left">Status</th>
@@ -320,6 +365,9 @@ export default function SessionsPage() {
                     </td>
                     <td className="border-b px-4 py-2">
                       {session.tutor?.name ?? "Unknown Tutor"}
+                    </td>
+                    <td className="border-b px-4 py-2">
+                      {session.course?.title ?? "Unassigned"}
                     </td>
                     <td className="border-b px-4 py-2">
                       {editingId === session.id ? (
