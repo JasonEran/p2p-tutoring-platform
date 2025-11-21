@@ -29,6 +29,8 @@ model User {
   bio       String?  @db.Text
   hourlyRate Decimal?
   avatarUrl String?
+  transcriptUrl String?
+  isVerified Boolean @default(false)
   role      UserRole @default(STUDENT)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

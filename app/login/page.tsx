@@ -39,9 +39,12 @@ export default function LoginPage() {
             typeof sessionData?.user?.role === "string"
               ? (sessionData.user.role as string)
               : null;
-          if (role === "TUTOR" || role === "ADMIN") {
-            target = "/admin";
-          }
+          target =
+            role === "ADMIN"
+              ? "/admin"
+              : role === "TUTOR"
+                ? "/tutor"
+                : "/dashboard";
         }
         router.push(target);
         router.refresh();
@@ -57,10 +60,10 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-[var(--color-background)] px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 shadow-xl">
         <h1 className="mb-2 text-center text-3xl font-semibold text-[var(--color-primary)]">
-          Admin Workspace
+          Welcome Back
         </h1>
         <p className="mb-8 text-center text-sm text-[var(--color-muted)]">
-          Sign in with your platform credentials to access the dashboard.
+          Use your P2P Tutors credentials to access your console.
         </p>
         <form className="space-y-5" onSubmit={handleSubmit}>
           <div className="space-y-2">

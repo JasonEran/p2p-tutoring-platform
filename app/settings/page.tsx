@@ -9,6 +9,8 @@ type Profile = {
   bio: string | null;
   hourlyRate: string | number | null;
   role: "STUDENT" | "TUTOR" | string;
+  transcriptUrl?: string | null;
+  isVerified?: boolean;
 };
 
 export default function SettingsPage() {
@@ -17,6 +19,8 @@ export default function SettingsPage() {
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [hourlyRate, setHourlyRate] = useState("");
+  const [transcriptUrl, setTranscriptUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -41,6 +45,7 @@ export default function SettingsPage() {
             ? String(data.hourlyRate)
             : "",
         );
+        setTranscriptUrl(data.transcriptUrl ?? "");
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unexpected error.");
@@ -71,6 +76,7 @@ export default function SettingsPage() {
           name,
           bio,
           hourlyRate: hourlyRate ? Number(hourlyRate) : null,
+          transcriptUrl: transcriptUrl || null,
         }),
       });
 
@@ -88,9 +94,11 @@ export default function SettingsPage() {
       setSuccess("Profile updated");
 
       const destination =
-        updated.role === "TUTOR" || updated.role === "ADMIN"
+        updated.role === "ADMIN"
           ? "/admin"
-          : "/dashboard";
+          : updated.role === "TUTOR"
+            ? "/tutor"
+            : "/dashboard";
 
       setTimeout(() => {
         router.push(destination);
@@ -100,6 +108,33 @@ export default function SettingsPage() {
       setError(err instanceof Error ? err.message : "Unexpected error.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const persistTranscriptUrl = async (url: string) => {
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcriptUrl: url }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to save transcript.",
+        );
+      }
+      const updatedProfile = (await response.json()) as Profile;
+      setProfile(updatedProfile);
+      setSuccess("Transcript uploaded. Awaiting review.");
+    } catch (persistError) {
+      setError(
+        persistError instanceof Error
+          ? persistError.message
+          : "Failed to save transcript.",
+      );
     }
   };
 
@@ -178,20 +213,116 @@ export default function SettingsPage() {
             </div>
           ) : null}
 
-          {error ? (
-            <p className="text-sm text-red-600">{error}</p>
-          ) : null}
-          {success ? (
-            <p className="text-sm text-green-600">{success}</p>
-          ) : null}
+        {error ? (
+          <p className="text-sm text-red-600">{error}</p>
+        ) : null}
+        {success ? (
+          <p className="text-sm text-green-600">{success}</p>
+        ) : null}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow hover:bg-[#111827] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saving ? "Saving..." : "Save Changes"}
-          </button>
+        {profile?.role === "TUTOR" ? (
+          <section className="space-y-4 rounded-2xl border border-gray-200 bg-gray-50 p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-gray-400">
+                  Academic Verification
+                </p>
+                <p className="text-sm text-gray-600">
+                  Upload a transcript or certification so admins can verify you.
+                </p>
+              </div>
+              {profile?.isVerified ? (
+                <span className="rounded-full bg-green-100 px-4 py-1 text-sm font-semibold text-green-700">
+                  ✅ Verified Tutor
+                </span>
+              ) : profile?.transcriptUrl ? (
+                <span className="rounded-full bg-yellow-100 px-4 py-1 text-sm font-semibold text-yellow-700">
+                  ⏳ Pending Review
+                </span>
+              ) : null}
+            </div>
+
+            {profile?.transcriptUrl ? (
+              <div className="rounded-2xl border border-gray-100 bg-white p-4 text-sm text-gray-600">
+                <p>
+                  Uploaded File:{" "}
+                  <a
+                    href={profile.transcriptUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[var(--color-primary)] hover:underline"
+                  >
+                    View Transcript
+                  </a>
+                </p>
+                {!profile?.isVerified ? (
+                  <p className="text-xs text-gray-500">
+                    Our team will review your submission soon.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-2xl border border-dashed border-gray-300 bg-white p-4">
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    setUploading(true);
+                    setError(null);
+                    try {
+                      const formData = new FormData();
+                      formData.append("file", file);
+                      formData.append("folder", "transcripts");
+                      const response = await fetch("/api/upload", {
+                        method: "POST",
+                        body: formData,
+                      });
+                      if (!response.ok) {
+                        const data = await response.json().catch(() => ({}));
+                        throw new Error(
+                          typeof data?.error === "string"
+                            ? data.error
+                            : "Failed to upload file.",
+                        );
+                      }
+                      const data = await response.json();
+                      const uploadedUrl =
+                        typeof data?.url === "string" ? data.url : "";
+                      if (!uploadedUrl) {
+                        throw new Error("Upload did not return a URL.");
+                      }
+                      setTranscriptUrl(uploadedUrl);
+                      await persistTranscriptUrl(uploadedUrl);
+                    } catch (uploadError) {
+                      setError(
+                        uploadError instanceof Error
+                          ? uploadError.message
+                          : "Failed to upload transcript.",
+                      );
+                    } finally {
+                      setUploading(false);
+                    }
+                  }}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  disabled={uploading}
+                />
+                <p className="text-xs text-gray-500">
+                  Supported format: PDF. Max size 5MB.
+                </p>
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow hover:bg-[#111827] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save Changes"}
+        </button>
         </form>
       </div>
     </div>

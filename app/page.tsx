@@ -28,11 +28,13 @@ export default function LandingPage() {
           typeof data?.user?.role === "string" ? (data.user.role as string) : null;
         setIsAuthenticated(authed);
         setUserRole(role);
-        if (role === "TUTOR" || role === "ADMIN") {
-          setDashboardHref("/admin");
-        } else {
-          setDashboardHref("/dashboard");
-        }
+        setDashboardHref(
+          role === "TUTOR"
+            ? "/tutor"
+            : role === "ADMIN"
+              ? "/admin"
+              : "/dashboard",
+        );
       } catch (error) {
         console.error("Failed to load session", error);
         setIsAuthenticated(false);
@@ -63,9 +65,11 @@ export default function LandingPage() {
                   href={dashboardHref}
                   className="rounded-full bg-gray-900 px-4 py-2 text-white transition hover:bg-gray-700"
                 >
-                  {userRole === "TUTOR" || userRole === "ADMIN"
-                    ? "Go to Console"
-                    : "Go to Dashboard"}
+                  {userRole === "ADMIN"
+                    ? "Go to Admin Console"
+                    : userRole === "TUTOR"
+                      ? "Go to Tutor Console"
+                      : "Go to Dashboard"}
                 </Link>
                 <Link
                   href="/settings"

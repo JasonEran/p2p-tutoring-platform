@@ -114,7 +114,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!authLoading && userRole && userRole !== "STUDENT") {
-      router.replace("/admin");
+      router.replace(userRole === "TUTOR" ? "/tutor" : "/admin");
     }
   }, [authLoading, userRole, router]);
 
@@ -372,7 +372,7 @@ export default function DashboardPage() {
     if (userRole && userRole !== "STUDENT") {
       return (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-          Redirecting you to the tutor console...
+          Redirecting you to the {userRole === "TUTOR" ? "tutor" : "admin"} console...
         </div>
       );
     }

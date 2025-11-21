@@ -45,6 +45,7 @@ export async function PATCH(request: Request) {
       name?: string;
       bio?: string | null;
       hourlyRate?: number | null;
+      transcriptUrl?: string | null;
     } = {};
 
     if (typeof body?.name === "string") {
@@ -68,6 +69,11 @@ export async function PATCH(request: Request) {
       }
     }
 
+    if (typeof body?.transcriptUrl === "string") {
+      const transcriptUrl = body.transcriptUrl.trim();
+      updates.transcriptUrl = transcriptUrl || null;
+    }
+
     if (Object.keys(updates).length === 0) {
       return NextResponse.json(
         { error: "No valid fields provided." },
@@ -89,4 +95,3 @@ export async function PATCH(request: Request) {
     );
   }
 }
-

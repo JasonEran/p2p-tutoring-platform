@@ -10,6 +10,7 @@ type TutorProfile = {
   bio: string | null;
   hourlyRate: string | number | null;
   avatarUrl: string | null;
+  isVerified?: boolean;
   university: {
     id: string;
     name: string;
@@ -142,10 +143,15 @@ export default function TutorProfilePage() {
         <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-3xl font-semibold text-gray-900">
                   {profile.name ?? "Tutor"}
                 </h1>
+                {profile.isVerified ? (
+                  <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">
+                    Verified
+                  </span>
+                ) : null}
                 {averageRating ? (
                   <span className="rounded-full bg-yellow-100 px-3 py-1 text-sm font-semibold text-yellow-800">
                     ⭐ {averageRating.toFixed(1)}

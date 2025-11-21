@@ -13,6 +13,7 @@ type SearchResult = {
     id: string;
     name: string | null;
     email: string;
+    isVerified?: boolean;
   }>;
 };
 
@@ -153,13 +154,18 @@ export default function StudentSearchPage() {
                             className="flex flex-wrap items-center justify-between gap-4 px-4 py-3"
                           >
                             <div>
-                              <p className="text-base font-medium text-gray-900">
+                              <p className="text-base font-medium text-gray-900 flex items-center gap-2">
                                 <Link
                                   href={`/tutors/${tutor.id}`}
                                   className="text-gray-900 hover:text-[var(--color-primary)] hover:underline"
                                 >
                                   {tutor.name ?? "Unnamed Tutor"}
                                 </Link>
+                                {tutor.isVerified ? (
+                                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                                    Verified
+                                  </span>
+                                ) : null}
                               </p>
                               <p className="text-sm text-gray-500">
                                 {tutor.email}

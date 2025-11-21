@@ -27,6 +27,7 @@ export async function GET(request: Request, { params }: Params) {
         bio: true,
         hourlyRate: true,
         avatarUrl: true,
+        isVerified: true,
         university: {
           select: {
             id: true,

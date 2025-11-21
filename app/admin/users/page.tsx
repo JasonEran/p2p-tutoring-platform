@@ -18,6 +18,8 @@ type User = {
   name: string | null;
   email: string;
   role: string;
+  transcriptUrl?: string | null;
+  isVerified?: boolean;
   university?: University | null;
 };
 
@@ -279,6 +281,7 @@ export default function UsersPage() {
                   <th className="border-b px-4 py-2 text-left">Email</th>
                   <th className="border-b px-4 py-2 text-left">Role</th>
                   <th className="border-b px-4 py-2 text-left">University</th>
+                  <th className="border-b px-4 py-2 text-left">Transcript</th>
                   <th className="border-b px-4 py-2 text-left">Actions</th>
                 </tr>
               </thead>
@@ -333,6 +336,20 @@ export default function UsersPage() {
                       {user.university?.name ?? "N/A"}
                     </td>
                     <td className="border-b px-4 py-2">
+                      {user.transcriptUrl ? (
+                        <a
+                          href={user.transcriptUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sm font-semibold text-[var(--color-primary)] hover:underline"
+                        >
+                          View Transcript
+                        </a>
+                      ) : (
+                        <span className="text-xs text-gray-400">No upload</span>
+                      )}
+                    </td>
+                    <td className="border-b px-4 py-2">
                       {editingId === user.id ? (
                         <div className="flex gap-2">
                           <button
@@ -374,6 +391,52 @@ export default function UsersPage() {
                               Manage Courses
                             </Link>
                           )}
+                          {user.role === "TUTOR" && user.transcriptUrl ? (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const next = !user.isVerified;
+                                try {
+                                  const res = await fetch(
+                                    `/api/admin/users/${user.id}/verify`,
+                                    {
+                                      method: "PATCH",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                      },
+                                      body: JSON.stringify({
+                                        isVerified: next,
+                                      }),
+                                    },
+                                  );
+                                  if (!res.ok) {
+                                    const data = await res
+                                      .json()
+                                      .catch(() => ({}));
+                                    throw new Error(
+                                      typeof data?.error === "string"
+                                        ? data.error
+                                        : "Failed to update status.",
+                                    );
+                                  }
+                                  await refreshUsers();
+                                } catch (err) {
+                                  alert(
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Failed to update verification status.",
+                                  );
+                                }
+                              }}
+                              className={`rounded px-3 py-1 text-sm font-semibold text-white ${
+                                user.isVerified
+                                  ? "bg-red-500 hover:bg-red-600"
+                                  : "bg-green-600 hover:bg-green-700"
+                              }`}
+                            >
+                              {user.isVerified ? "Unverify" : "Approve"}
+                            </button>
+                          ) : null}
                         </div>
                       )}
                     </td>

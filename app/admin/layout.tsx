@@ -1,17 +1,54 @@
 'use client';
 
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
 const navLinkBase =
   "rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-text)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-primary)]";
 
-export default function AdminLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
+export default function AdminLayout({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [checking, setChecking] = useState(true);
+  const [allowed, setAllowed] = useState(false);
+
+  useEffect(() => {
+    const verifyRole = async () => {
+      try {
+        const response = await fetch("/api/auth/session");
+        if (!response.ok) {
+          router.replace("/login");
+          return;
+        }
+        const data = await response.json().catch(() => null);
+        const role =
+          typeof data?.user?.role === "string"
+            ? (data.user.role as string)
+            : null;
+        if (role === "ADMIN") {
+          setAllowed(true);
+        } else if (role === "TUTOR") {
+          router.replace("/tutor");
+        } else {
+          router.replace("/dashboard");
+        }
+      } finally {
+        setChecking(false);
+      }
+    };
+
+    verifyRole();
+  }, [router]);
+
+  if (checking || !allowed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[var(--color-background)] text-[var(--color-text)]">
+        <p>Loading admin console...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text)]">
       <div className="flex min-h-screen">
