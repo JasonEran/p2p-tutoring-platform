@@ -397,6 +397,16 @@ export default function TutorDashboardPage() {
                       </pre>
                     </div>
                   ) : null}
+                  {session.status === "CONFIRMED" ? (
+                    <div className="mt-3">
+                      <Link
+                        href={`/room/${session.id}`}
+                        className="rounded-full border border-blue-600 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-blue-50"
+                      >
+                        📹 Join Class
+                      </Link>
+                    </div>
+                  ) : null}
                 </article>
               );
             })}

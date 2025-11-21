@@ -291,6 +291,15 @@ export default function DashboardPage() {
               context === "teaching"
                 ? session.student?.name ?? session.student?.email ?? "Student"
                 : session.tutor?.name ?? session.tutor?.email ?? "Tutor";
+            const joinButton =
+              session.status === "CONFIRMED" ? (
+                <Link
+                  href={`/room/${session.id}`}
+                  className="rounded-full border border-blue-600 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-blue-50"
+                >
+                  📹 Join Class
+                </Link>
+              ) : null;
 
             return (
               <article
@@ -321,6 +330,9 @@ export default function DashboardPage() {
                   <p className="text-xs text-gray-400">Ends: {endLabel}</p>
                 </div>
                 {renderActions(session, context)}
+                {joinButton ? (
+                  <div className="mt-4">{joinButton}</div>
+                ) : null}
               </article>
             );
           })}
