@@ -12,6 +12,44 @@ type Params = {
 
 const TUTOR_ALLOWED_STATUSES = new Set(["CONFIRMED", "CANCELLED"]);
 
+export async function GET(request: Request, { params }: Params) {
+  try {
+    const sessionAuth = await getServerSession(authOptions);
+    const userId = sessionAuth?.user?.id;
+
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { id } = await params;
+    if (!id) {
+      return NextResponse.json({ error: "Session id is required" }, { status: 400 });
+    }
+
+    const session = await prisma.session.findUnique({
+      where: { id },
+      include: {
+        course: true,
+        tutor: true,
+        student: true,
+        review: true,
+      },
+    });
+
+    if (!session || (session.studentId !== userId && session.tutorId !== userId)) {
+      return NextResponse.json({ error: "Session not found" }, { status: 404 });
+    }
+
+    return NextResponse.json(session, { status: 200 });
+  } catch (error) {
+    console.error("Failed to load session", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const sessionAuth = await getServerSession(authOptions);
@@ -89,4 +127,3 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
 }
-

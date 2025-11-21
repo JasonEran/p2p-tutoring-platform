@@ -21,6 +21,7 @@ export async function GET() {
         course: true,
         tutor: true,
         student: true,
+        review: true,
       },
       orderBy: {
         startTime: "asc",
@@ -93,6 +94,7 @@ export async function POST(request: Request) {
         course: true,
         tutor: true,
         student: true,
+        review: true,
       },
     });
 

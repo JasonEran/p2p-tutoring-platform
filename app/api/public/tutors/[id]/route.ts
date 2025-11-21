@@ -40,6 +40,23 @@ export async function GET(request: Request, { params }: Params) {
             code: true,
           },
         },
+        reviewsReceived: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            createdAt: true,
+            student: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+        },
       },
     });
 
@@ -56,4 +73,3 @@ export async function GET(request: Request, { params }: Params) {
     );
   }
 }
-

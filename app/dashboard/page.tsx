@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Session = {
   id: string;
@@ -11,6 +11,13 @@ type Session = {
   startTime: string;
   endTime: string;
   status: string;
+  review?:
+    | {
+        id: string;
+        rating: number;
+        comment?: string | null;
+      }
+    | null;
   course?: {
     id: string;
     title: string;
@@ -111,27 +118,28 @@ export default function DashboardPage() {
     }
   }, [authLoading, userRole, router]);
 
-  useEffect(() => {
-    const fetchSessions = async () => {
-      try {
-        const response = await fetch("/api/my/sessions");
-        if (!response.ok) {
-          const data = await response.json().catch(() => ({}));
-          throw new Error(data?.error ?? "Failed to load sessions.");
-        }
-
-        const data = (await response.json()) as Session[];
-        setSessions(data);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Unexpected error.");
-      } finally {
-        setLoading(false);
+  const loadSessions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/my/sessions");
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data?.error ?? "Failed to load sessions.");
       }
-    };
 
-    fetchSessions();
+      const data = (await response.json()) as Session[];
+      setSessions(data);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unexpected error.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
 
   const formatter = useMemo(() => {
     return new Intl.DateTimeFormat(undefined, {
@@ -160,6 +168,17 @@ export default function DashboardPage() {
     if (!userId) return [];
     return sessions.filter((session) => session.tutorId === userId);
   }, [sessions, userId]);
+
+  const canLeaveReview = (session: Session) => {
+    if (session.review) return false;
+    const endTime = new Date(session.endTime).getTime();
+    const now = Date.now();
+    const hasEnded = endTime <= now;
+    if (session.status === "COMPLETED") {
+      return true;
+    }
+    return session.status === "CONFIRMED" && hasEnded;
+  };
 
   const handleStatusUpdate = async (
     sessionId: string,
@@ -219,19 +238,47 @@ export default function DashboardPage() {
       );
     }
 
-    if (context === "learning" && session.status !== "CANCELLED") {
-      return (
-        <div className="mt-4">
+    if (context === "learning") {
+      const buttons: JSX.Element[] = [];
+
+      if (session.status !== "CANCELLED") {
+        buttons.push(
           <button
+            key="cancel"
             type="button"
             onClick={() => handleStatusUpdate(session.id, "CANCELLED")}
             disabled={actionLoading !== null}
             className="rounded-full bg-gray-200 px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel Session
-          </button>
-        </div>
-      );
+          </button>,
+        );
+      }
+
+      if (canLeaveReview(session)) {
+        buttons.push(
+          <Link
+            key="review-link"
+            href={`/sessions/${session.id}/review`}
+            className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+          >
+            Leave Review
+          </Link>,
+        );
+      } else if (session.review) {
+        buttons.push(
+          <span
+            key="reviewed"
+            className="rounded-full bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-500"
+          >
+            Reviewed
+          </span>,
+        );
+      }
+
+      if (buttons.length > 0) {
+        return <div className="mt-4 flex flex-wrap gap-3">{buttons}</div>;
+      }
     }
 
     return null;

@@ -1,8 +1,8 @@
 'use client';
 
 import Link from "next/link";
-import { notFound, useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 type TutorProfile = {
   id: string;
@@ -18,6 +18,16 @@ type TutorProfile = {
     id: string;
     title: string;
     code: string;
+  }>;
+  reviewsReceived: Array<{
+    id: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+    student: {
+      id: string;
+      name: string | null;
+    } | null;
   }>;
 };
 
@@ -65,6 +75,33 @@ export default function TutorProfilePage() {
     fetchProfile();
   }, [tutorId]);
 
+  const averageRating = useMemo(() => {
+    if (!profile?.reviewsReceived?.length) return null;
+    const sum = profile.reviewsReceived.reduce(
+      (acc, review) => acc + review.rating,
+      0,
+    );
+    return sum / profile.reviewsReceived.length;
+  }, [profile?.reviewsReceived]);
+
+  const formatReviewerName = (name?: string | null) => {
+    if (!name) return "Anonymous Student";
+    const parts = name.trim().split(" ").filter(Boolean);
+    if (parts.length === 0) return "Anonymous Student";
+    if (parts.length === 1) return parts[0];
+    return `${parts[0]} ${parts[1][0]?.toUpperCase() ?? ""}.`;
+  };
+
+  const formatReviewDate = (value: string) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--color-background)] px-6 py-12 text-[var(--color-text)]">
@@ -105,9 +142,16 @@ export default function TutorProfilePage() {
         <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-semibold text-gray-900">
-                {profile.name ?? "Tutor"}
-              </h1>
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-semibold text-gray-900">
+                  {profile.name ?? "Tutor"}
+                </h1>
+                {averageRating ? (
+                  <span className="rounded-full bg-yellow-100 px-3 py-1 text-sm font-semibold text-yellow-800">
+                    ⭐ {averageRating.toFixed(1)}
+                  </span>
+                ) : null}
+              </div>
               <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-500">
                 {profile.university ? (
                   <span className="rounded-full bg-purple-100 px-3 py-1 text-purple-700">
@@ -173,6 +217,54 @@ export default function TutorProfilePage() {
           )}
         </section>
 
+        <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold text-gray-900">Reviews</h2>
+            {averageRating ? (
+              <span className="text-sm font-semibold text-gray-600">
+                Average ⭐ {averageRating.toFixed(1)} (
+                {profile.reviewsReceived.length} reviews)
+              </span>
+            ) : (
+              <span className="text-sm text-gray-500">
+                No reviews yet. Be the first!
+              </span>
+            )}
+          </div>
+          {profile.reviewsReceived.length === 0 ? (
+            <p className="mt-4 text-sm text-gray-500">
+              Once students start leaving reviews for {profile.name ?? "this tutor"}
+              , they will show up here.
+            </p>
+          ) : (
+            <div className="mt-6 space-y-4">
+              {profile.reviewsReceived.map((review) => (
+                <article
+                  key={review.id}
+                  className="rounded-2xl border border-gray-100 bg-gray-50 p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-base font-semibold text-gray-900">
+                      ⭐ {review.rating}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {formatReviewDate(review.createdAt)}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-sm text-gray-600">
+                    {review.comment?.trim()
+                      ? review.comment
+                      : "No written comment provided."}
+                  </p>
+                  <p className="mt-2 text-xs font-medium text-gray-500">
+                    {formatReviewerName(review.student?.name)} (student)
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
         <div className="sticky bottom-6 ml-auto">
           <Link
             href={`/book?tutorId=${profile.id}`}
@@ -185,4 +277,3 @@ export default function TutorProfilePage() {
     </div>
   );
 }
-

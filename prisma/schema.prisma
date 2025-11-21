@@ -39,6 +39,8 @@ model User {
   teachableCourses Course[] @relation("TutorCourses")
   studentSessions Session[] @relation("StudentSessions")
   tutorSessions   Session[] @relation("TutorSessions")
+  reviewsAuthored Review[] @relation("StudentReviews")
+  reviewsReceived Review[] @relation("TutorReviews")
 }
 
 model Course {
@@ -76,6 +78,24 @@ model Session {
 
   courseId String
   course   Course @relation(fields: [courseId], references: [id])
+
+  review Review?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  sessionId String  @unique
+  session   Session @relation(fields: [sessionId], references: [id])
+
+  studentId String
+  student   User @relation("StudentReviews", fields: [studentId], references: [id])
+
+  tutorId String
+  tutor   User @relation("TutorReviews", fields: [tutorId], references: [id])
 }
 
 enum UserRole {
