@@ -9,6 +9,8 @@ export default function LandingPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [dashboardHref, setDashboardHref] = useState("/dashboard");
 
   useEffect(() => {
     const fetchSession = async () => {
@@ -16,13 +18,26 @@ export default function LandingPage() {
         const response = await fetch("/api/auth/session");
         if (!response.ok) {
           setIsAuthenticated(false);
+          setUserRole(null);
+          setDashboardHref("/dashboard");
           return;
         }
         const data = await response.json().catch(() => null);
-        setIsAuthenticated(Boolean(data?.user?.id));
+        const authed = Boolean(data?.user?.id);
+        const role =
+          typeof data?.user?.role === "string" ? (data.user.role as string) : null;
+        setIsAuthenticated(authed);
+        setUserRole(role);
+        if (role === "TUTOR" || role === "ADMIN") {
+          setDashboardHref("/admin");
+        } else {
+          setDashboardHref("/dashboard");
+        }
       } catch (error) {
         console.error("Failed to load session", error);
         setIsAuthenticated(false);
+        setUserRole(null);
+        setDashboardHref("/dashboard");
       }
     };
 
@@ -45,10 +60,18 @@ export default function LandingPage() {
             {isAuthenticated ? (
               <>
                 <Link
-                  href="/dashboard"
+                  href={dashboardHref}
                   className="rounded-full bg-gray-900 px-4 py-2 text-white transition hover:bg-gray-700"
                 >
-                  Go to Dashboard
+                  {userRole === "TUTOR" || userRole === "ADMIN"
+                    ? "Go to Console"
+                    : "Go to Dashboard"}
+                </Link>
+                <Link
+                  href="/settings"
+                  className="rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900"
+                >
+                  Settings
                 </Link>
                 <button
                   onClick={() => signOut({ callbackUrl: "/" })}

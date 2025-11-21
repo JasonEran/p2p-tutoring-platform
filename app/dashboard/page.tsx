@@ -1,6 +1,7 @@
 'use client';
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 type Session = {
@@ -54,6 +55,7 @@ const STATUS_STYLES: Record<
 };
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,7 @@ export default function DashboardPage() {
   const [userId, setUserId] = useState("");
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchAuthSession = async () => {
@@ -75,6 +78,10 @@ export default function DashboardPage() {
         const data = await response.json().catch(() => null);
         const id =
           typeof data?.user?.id === "string" ? (data.user.id as string) : "";
+        const role =
+          typeof data?.user?.role === "string"
+            ? (data.user.role as string)
+            : null;
 
         if (!id) {
           setAuthError("Unable to determine the current user.");
@@ -83,9 +90,12 @@ export default function DashboardPage() {
           setUserId(id);
           setAuthError(null);
         }
+
+        setUserRole(role);
       } catch (err) {
         console.error("Failed to load auth session", err);
         setAuthError("Failed to load your account. Please refresh.");
+        setUserRole(null);
         setUserId("");
       } finally {
         setAuthLoading(false);
@@ -94,6 +104,12 @@ export default function DashboardPage() {
 
     fetchAuthSession();
   }, []);
+
+  useEffect(() => {
+    if (!authLoading && userRole && userRole !== "STUDENT") {
+      router.replace("/admin");
+    }
+  }, [authLoading, userRole, router]);
 
   useEffect(() => {
     const fetchSessions = async () => {
@@ -306,6 +322,14 @@ export default function DashboardPage() {
       );
     }
 
+    if (userRole && userRole !== "STUDENT") {
+      return (
+        <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+          Redirecting you to the tutor console...
+        </div>
+      );
+    }
+
     if (loading) {
       return (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
@@ -356,12 +380,20 @@ export default function DashboardPage() {
       <div className="mx-auto flex max-w-5xl flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-semibold">My Dashboard</h1>
-          <Link
-            href="/search"
-            className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#111827]"
-          >
-            Find a Tutor
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/search"
+              className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#111827]"
+            >
+              Find a Tutor
+            </Link>
+            <Link
+              href="/settings"
+              className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-gray-900"
+            >
+              Account Settings
+            </Link>
+          </div>
         </div>
         <p className="text-sm text-gray-500">Upcoming Sessions</p>
         {renderContent()}

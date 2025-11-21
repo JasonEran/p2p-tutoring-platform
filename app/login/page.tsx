@@ -30,8 +30,26 @@ export default function LoginPage() {
     }
 
     if (result?.ok) {
-      router.push("/admin/university");
-      router.refresh();
+      try {
+        const sessionRes = await fetch("/api/auth/session");
+        let target = "/dashboard";
+        if (sessionRes.ok) {
+          const sessionData = await sessionRes.json().catch(() => null);
+          const role =
+            typeof sessionData?.user?.role === "string"
+              ? (sessionData.user.role as string)
+              : null;
+          if (role === "TUTOR" || role === "ADMIN") {
+            target = "/admin";
+          }
+        }
+        router.push(target);
+        router.refresh();
+      } catch (error) {
+        console.error("Failed to resolve session after login", error);
+        router.push("/dashboard");
+        router.refresh();
+      }
     }
   };
 

@@ -44,6 +44,9 @@ export default function AdminLayout({
             <Link className={navLinkBase} href="/admin/search">
               Semantic Search
             </Link>
+            <Link className={navLinkBase} href="/settings">
+              Settings
+            </Link>
           </nav>
 
           <div className="mt-auto border-t border-[var(--color-border)] pt-4">
