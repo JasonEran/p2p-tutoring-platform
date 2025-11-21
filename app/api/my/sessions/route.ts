@@ -15,11 +15,12 @@ export async function GET() {
 
     const sessions = await prisma.session.findMany({
       where: {
-        studentId: userId,
+        OR: [{ studentId: userId }, { tutorId: userId }],
       },
       include: {
         course: true,
         tutor: true,
+        student: true,
       },
       orderBy: {
         startTime: "asc",
@@ -91,6 +92,7 @@ export async function POST(request: Request) {
       include: {
         course: true,
         tutor: true,
+        student: true,
       },
     });
 
