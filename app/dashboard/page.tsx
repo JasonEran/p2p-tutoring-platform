@@ -215,29 +215,6 @@ export default function DashboardPage() {
   };
 
   const renderActions = (session: Session, context: "learning" | "teaching") => {
-    if (context === "teaching" && session.status === "PENDING") {
-      return (
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => handleStatusUpdate(session.id, "CONFIRMED")}
-            disabled={actionLoading !== null}
-            className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Accept
-          </button>
-          <button
-            type="button"
-            onClick={() => handleStatusUpdate(session.id, "CANCELLED")}
-            disabled={actionLoading !== null}
-            className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Decline
-          </button>
-        </div>
-      );
-    }
-
     if (context === "learning") {
       const buttons: JSX.Element[] = [];
 

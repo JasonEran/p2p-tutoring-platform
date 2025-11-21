@@ -58,6 +58,16 @@ export default function TutorDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [planState, setPlanState] = useState<
+    Record<
+      string,
+      {
+        loading: boolean;
+        content?: string | null;
+        error?: string | null;
+      }
+    >
+  >({});
   const [userId, setUserId] = useState("");
   const [authLoading, setAuthLoading] = useState(true);
 
@@ -305,7 +315,7 @@ export default function TutorDashboardPage() {
                       </button>
                     </div>
                   ) : session.status !== "CANCELLED" ? (
-                    <div className="mt-4">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => handleStatusUpdate(session.id, "CANCELLED")}
@@ -314,6 +324,77 @@ export default function TutorDashboardPage() {
                       >
                         Cancel Session
                       </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setPlanState((prev) => ({
+                            ...prev,
+                            [session.id]: {
+                              ...prev[session.id],
+                              loading: true,
+                              error: undefined,
+                            },
+                          }));
+                          try {
+                            const response = await fetch(
+                              `/api/sessions/${session.id}/plan`,
+                              { method: "POST" },
+                            );
+                            if (!response.ok) {
+                              const data = await response.json().catch(() => ({}));
+                              throw new Error(
+                                typeof data?.error === "string"
+                                  ? data.error
+                                  : "Failed to generate plan.",
+                              );
+                            }
+                            const data = (await response.json()) as {
+                              plan?: string;
+                            };
+                            setPlanState((prev) => ({
+                              ...prev,
+                              [session.id]: {
+                                loading: false,
+                                content: data.plan ?? "Plan generated.",
+                                error: undefined,
+                              },
+                            }));
+                          } catch (err) {
+                            setPlanState((prev) => ({
+                              ...prev,
+                              [session.id]: {
+                                loading: false,
+                                content: prev[session.id]?.content,
+                                error:
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Unexpected error.",
+                              },
+                            }));
+                          }
+                        }}
+                        disabled={planState[session.id]?.loading}
+                        className="rounded-full bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-500 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {planState[session.id]?.loading
+                          ? "Generating..."
+                          : "⚡ AI Prep"}
+                      </button>
+                    </div>
+                  ) : null}
+                  {planState[session.id]?.error ? (
+                    <p className="mt-2 text-xs text-red-600">
+                      {planState[session.id]?.error}
+                    </p>
+                  ) : null}
+                  {planState[session.id]?.content ? (
+                    <div className="mt-3 rounded-2xl border border-gray-100 bg-gray-50 p-3 text-sm text-gray-700">
+                      <p className="mb-2 text-xs font-semibold text-gray-500">
+                        AI Lesson Plan
+                      </p>
+                      <pre className="whitespace-pre-wrap text-xs">
+                        {planState[session.id]?.content}
+                      </pre>
                     </div>
                   ) : null}
                 </article>
@@ -325,4 +406,3 @@ export default function TutorDashboardPage() {
     </div>
   );
 }
-
