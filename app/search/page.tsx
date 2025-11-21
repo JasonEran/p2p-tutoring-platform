@@ -154,7 +154,12 @@ export default function StudentSearchPage() {
                           >
                             <div>
                               <p className="text-base font-medium text-gray-900">
-                                {tutor.name ?? "Unnamed Tutor"}
+                                <Link
+                                  href={`/tutors/${tutor.id}`}
+                                  className="text-gray-900 hover:text-[var(--color-primary)] hover:underline"
+                                >
+                                  {tutor.name ?? "Unnamed Tutor"}
+                                </Link>
                               </p>
                               <p className="text-sm text-gray-500">
                                 {tutor.email}
