@@ -168,10 +168,16 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-[var(--color-background)] px-6 py-10 text-[var(--color-text)]">
       <div className="mx-auto flex max-w-5xl flex-col gap-6">
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-semibold">My Dashboard</h1>
-          <p className="text-sm text-gray-500">Upcoming Sessions</p>
+          <Link
+            href="/search"
+            className="rounded-full bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#111827]"
+          >
+            Find a Tutor
+          </Link>
         </div>
+        <p className="text-sm text-gray-500">Upcoming Sessions</p>
         {renderContent()}
       </div>
     </div>
