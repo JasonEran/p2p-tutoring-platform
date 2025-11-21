@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
+import { signOut } from "next-auth/react";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -42,12 +43,20 @@ export default function LandingPage() {
           </Link>
           <nav className="flex items-center gap-4 text-sm font-medium text-gray-600">
             {isAuthenticated ? (
-              <Link
-                href="/dashboard"
-                className="rounded-full bg-gray-900 px-4 py-2 text-white transition hover:bg-gray-700"
-              >
-                Go to Dashboard
-              </Link>
+              <>
+                <Link
+                  href="/dashboard"
+                  className="rounded-full bg-gray-900 px-4 py-2 text-white transition hover:bg-gray-700"
+                >
+                  Go to Dashboard
+                </Link>
+                <button
+                  onClick={() => signOut({ callbackUrl: "/" })}
+                  className="rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900"
+                >
+                  Sign Out
+                </button>
+              </>
             ) : (
               <>
                 <Link
@@ -61,6 +70,12 @@ export default function LandingPage() {
                   className="rounded-full border border-gray-200 px-4 py-2 text-gray-600 transition hover:border-gray-300 hover:text-gray-900"
                 >
                   For Tutors
+                </Link>
+                <Link
+                  href="/register"
+                  className="rounded-full bg-gray-900 px-4 py-2 text-white transition hover:bg-gray-700"
+                >
+                  Create Account
                 </Link>
               </>
             )}

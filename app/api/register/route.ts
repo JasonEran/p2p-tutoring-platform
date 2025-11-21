@@ -1,0 +1,66 @@
+import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
+
+import prisma from "@/lib/prisma";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => null);
+
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    const password =
+      typeof body?.password === "string" ? body.password : "";
+    const roleInput =
+      typeof body?.role === "string" ? body.role.trim().toUpperCase() : "";
+    const universityId =
+      typeof body?.universityId === "string" ? body.universityId.trim() : "";
+
+    if (!name || !email || !password || !roleInput || !universityId) {
+      return NextResponse.json(
+        { error: "name, email, password, role, and universityId are required." },
+        { status: 400 },
+      );
+    }
+
+    if (roleInput !== "STUDENT" && roleInput !== "TUTOR") {
+      return NextResponse.json(
+        { error: "role must be STUDENT or TUTOR." },
+        { status: 400 },
+      );
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      return NextResponse.json(
+        { error: "Email already registered." },
+        { status: 409 },
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    await prisma.user.create({
+      data: {
+        name,
+        email,
+        password: hashedPassword,
+        role: roleInput,
+        universityId,
+      },
+    });
+
+    return NextResponse.json({ message: "User created." }, { status: 201 });
+  } catch (error) {
+    console.error("Failed to register user", error);
+    return NextResponse.json(
+      { error: "Internal Server Error" },
+      { status: 500 },
+    );
+  }
+}
+
