@@ -4,21 +4,21 @@ import { NextResponse } from "next/server";
 
 import { getOssClient } from "@/lib/oss";
 
-function toWebStream(body: unknown): ReadableStream | null {
+function toWebStream(body: unknown): globalThis.ReadableStream | null {
   if (!body) {
     return null;
   }
 
   if (body instanceof Readable) {
-    return Readable.toWeb(body);
+    return Readable.toWeb(body) as globalThis.ReadableStream;
   }
 
   if (body instanceof Blob) {
-    return (body as Blob).stream();
+    return (body as Blob).stream() as globalThis.ReadableStream;
   }
 
   if (body instanceof ReadableStream) {
-    return body;
+    return body as globalThis.ReadableStream;
   }
 
   return null;
