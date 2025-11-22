@@ -169,22 +169,27 @@ export default function InboxPage() {
   const loadConversationMessages = useCallback(async (conversationId: string) => {
     setMessagesLoading(true);
     setMessagesError(null);
-    try {
-      const response = await fetch(`/api/conversations/${conversationId}`);
-      const payload = (await response.json().catch(() => null)) as
-        | ConversationDetailResponse
-        | { error?: string }
-        | null;
+  try {
+    const response = await fetch(`/api/conversations/${conversationId}`);
+    const payload = await response.json().catch(() => null);
 
-      if (!response.ok || !payload || "error" in payload) {
-        throw new Error(
-          payload && "error" in payload && typeof payload.error === "string"
-            ? payload.error
-            : "Failed to load messages.",
-        );
-      }
+    if (!response.ok || !payload) {
+      const message =
+        payload && typeof payload === "object" && "error" in payload
+          ? (payload.error as string)
+          : "Failed to load messages.";
+      throw new Error(message);
+    }
 
-      setMessages(payload.messages);
+    if ("error" in (payload as Record<string, unknown>)) {
+      throw new Error(
+        typeof (payload as { error?: string })?.error === "string"
+          ? (payload as { error?: string })?.error
+          : "Failed to load messages.",
+      );
+    }
+
+    setMessages((payload as ConversationDetailResponse).messages);
     } catch (error) {
       setMessagesError(
         error instanceof Error ? error.message : "Failed to load messages.",
