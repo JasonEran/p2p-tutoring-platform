@@ -2,6 +2,7 @@
 
 import {
   FormEvent,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -61,7 +62,7 @@ const formatTimestamp = (value: string) => {
   });
 };
 
-export default function InboxPage() {
+function InboxPageInner() {
   const searchParams = useSearchParams();
   const queryTarget = searchParams?.get("newConversationWith") ?? null;
 
@@ -552,5 +553,13 @@ export default function InboxPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+export default function InboxPage() {
+  return (
+    <Suspense fallback={<div className="p-6">Loading inbox…</div>}>
+      <InboxPageInner />
+    </Suspense>
   );
 }
