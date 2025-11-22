@@ -4,6 +4,14 @@ import { getServerSession } from "next-auth";
 import prisma from "@/lib/prisma";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
+type AdminSessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 type Params = {
   params: Promise<{
     id: string;
@@ -13,7 +21,7 @@ type Params = {
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const authSession = await getServerSession(authOptions);
-    const currentUser = authSession?.user;
+    const currentUser = authSession?.user as AdminSessionUser | undefined;
 
     if (!currentUser?.id || currentUser.role !== "ADMIN") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -60,4 +68,3 @@ export async function PATCH(request: Request, { params }: Params) {
     );
   }
 }
-
