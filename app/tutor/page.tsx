@@ -203,6 +203,12 @@ export default function TutorDashboardPage() {
             Find Students
           </Link>
           <Link
+            href="/inbox"
+            className="rounded-full border border-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10"
+          >
+            Open Inbox
+          </Link>
+          <Link
             href="/settings"
             className="rounded-full border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-text)] hover:text-[var(--color-primary)]"
           >

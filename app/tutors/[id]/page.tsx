@@ -169,12 +169,20 @@ export default function TutorProfilePage() {
                 </span>
               </div>
             </div>
-            <Link
-              href={`/book?tutorId=${profile.id}`}
-              className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow hover:bg-[#111827]"
-            >
-              Book a Session
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href={`/book?tutorId=${profile.id}`}
+                className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow hover:bg-[#111827]"
+              >
+                Book a Session
+              </Link>
+              <Link
+                href={`/inbox?newConversationWith=${profile.id}`}
+                className="rounded-full border border-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10"
+              >
+                Message Tutor
+              </Link>
+            </div>
           </div>
           <p className="mt-4 text-sm text-gray-500">
             Verified peer tutor specializing in your campus courses.
@@ -271,12 +279,18 @@ export default function TutorProfilePage() {
           )}
         </section>
 
-        <div className="sticky bottom-6 ml-auto">
+        <div className="sticky bottom-6 ml-auto flex flex-wrap gap-3">
           <Link
             href={`/book?tutorId=${profile.id}`}
             className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#111827]"
           >
             Book a Session
+          </Link>
+          <Link
+            href={`/inbox?newConversationWith=${profile.id}`}
+            className="rounded-full border border-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10"
+          >
+            Message Tutor
           </Link>
         </div>
       </div>

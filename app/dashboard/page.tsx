@@ -424,6 +424,12 @@ export default function DashboardPage() {
               Find a Tutor
             </Link>
             <Link
+              href="/inbox"
+              className="rounded-full border border-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-primary)]/10"
+            >
+              Open Inbox
+            </Link>
+            <Link
               href="/settings"
               className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-gray-900"
             >

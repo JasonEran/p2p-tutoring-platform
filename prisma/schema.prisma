@@ -22,45 +22,48 @@ model University {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String?
-  name      String?
-  bio       String?  @db.Text
-  hourlyRate Decimal?
-  avatarUrl String?
+  id            String   @id @default(cuid())
+  email         String   @unique
+  password      String?
+  name          String?
+  bio           String?  @db.Text
+  hourlyRate    Decimal?
+  avatarUrl     String?
   transcriptUrl String?
-  isVerified Boolean @default(false)
-  role      UserRole @default(STUDENT)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isVerified    Boolean  @default(false)
+  role          UserRole @default(STUDENT)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   universityId String
   university   University @relation(fields: [universityId], references: [id])
 
-  teachableCourses Course[] @relation("TutorCourses")
-  studentSessions Session[] @relation("StudentSessions")
-  tutorSessions   Session[] @relation("TutorSessions")
-  reviewsAuthored Review[] @relation("StudentReviews")
-  reviewsReceived Review[] @relation("TutorReviews")
+  teachableCourses       Course[]       @relation("TutorCourses")
+  studentSessions        Session[]      @relation("StudentSessions")
+  tutorSessions          Session[]      @relation("TutorSessions")
+  reviewsAuthored        Review[]       @relation("StudentReviews")
+  reviewsReceived        Review[]       @relation("TutorReviews")
+  conversationsInitiated Conversation[] @relation("UserAConversations")
+  conversationsReceived  Conversation[] @relation("UserBConversations")
+  messagesSent           Message[]      @relation("UserMessages")
 }
 
 model Course {
-  id             String   @id @default(cuid())
+  id             String                      @id @default(cuid())
   code           String
   title          String
   description    String?
   syllabusUrl    String?
-  syllabusText   String?  @db.Text
+  syllabusText   String?                     @db.Text
   embedding      Unsupported("vector(768)")?
-  embeddingReady Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  embeddingReady Boolean                     @default(false)
+  createdAt      DateTime                    @default(now())
+  updatedAt      DateTime                    @updatedAt
 
   universityId String
   university   University @relation(fields: [universityId], references: [id])
 
-  tutors   User[]   @relation("TutorCourses")
+  tutors   User[]    @relation("TutorCourses")
   sessions Session[]
 }
 
@@ -94,10 +97,43 @@ model Review {
   session   Session @relation(fields: [sessionId], references: [id])
 
   studentId String
-  student   User @relation("StudentReviews", fields: [studentId], references: [id])
+  student   User   @relation("StudentReviews", fields: [studentId], references: [id])
 
   tutorId String
-  tutor   User @relation("TutorReviews", fields: [tutorId], references: [id])
+  tutor   User   @relation("TutorReviews", fields: [tutorId], references: [id])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userAId String
+  userA   User   @relation("UserAConversations", fields: [userAId], references: [id])
+
+  userBId String
+  userB   User   @relation("UserBConversations", fields: [userBId], references: [id])
+
+  messages Message[]
+
+  @@index([userAId])
+  @@index([userBId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  content   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+
+  senderId String
+  sender   User   @relation("UserMessages", fields: [senderId], references: [id])
+
+  @@index([conversationId])
+  @@index([senderId])
 }
 
 enum UserRole {
