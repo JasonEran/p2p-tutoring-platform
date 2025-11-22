@@ -44,6 +44,7 @@ model User {
   tutorSessions          Session[]      @relation("TutorSessions")
   reviewsAuthored        Review[]       @relation("StudentReviews")
   reviewsReceived        Review[]       @relation("TutorReviews")
+  availabilities         Availability[]
   conversationsInitiated Conversation[] @relation("UserAConversations")
   conversationsReceived  Conversation[] @relation("UserBConversations")
   messagesSent           Message[]      @relation("UserMessages")
@@ -138,6 +139,18 @@ model Message {
 
   @@index([conversationId])
   @@index([senderId])
+}
+
+model Availability {
+  id        String @id @default(cuid())
+  userId    String
+  dayOfWeek Int
+  startTime String
+  endTime   String
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }
 
 enum UserRole {

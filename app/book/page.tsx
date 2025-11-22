@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, type PropsWithChildren } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { addDays, addHours, format, startOfWeek } from "date-fns";
 
 type TutorInfo = {
   id: string;
@@ -15,6 +16,21 @@ type CourseInfo = {
   id: string;
   title: string;
   code: string;
+};
+
+type AvailabilitySlot = {
+  id?: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+};
+
+type SessionRecord = {
+  id: string;
+  tutorId: string;
+  startTime: string;
+  endTime: string;
+  status: string;
 };
 
 function BookPageInner() {
@@ -38,10 +54,21 @@ function BookPageInner() {
   const [tutorLoading, setTutorLoading] = useState(false);
   const [courseLoading, setCourseLoading] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [availability, setAvailability] = useState<AvailabilitySlot[]>([]);
+  const [availabilityLoading, setAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(
+    null,
+  );
+  const [bookedSessions, setBookedSessions] = useState<SessionRecord[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<{
+    start: Date;
+    end: Date;
+    label: string;
+    key: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!tutorId) {
@@ -139,6 +166,144 @@ function BookPageInner() {
     return courseId || "Unknown course";
   }, [course, courseId, courseLoading]);
 
+  useEffect(() => {
+    if (!tutorId) return;
+
+    const loadAvailability = async () => {
+      setAvailabilityLoading(true);
+      setAvailabilityError(null);
+      try {
+        const response = await fetch(`/api/my/availability?tutorId=${tutorId}`);
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          throw new Error(
+            typeof data?.error === "string"
+              ? data.error
+              : "Failed to load tutor availability.",
+          );
+        }
+        const data = (await response.json()) as AvailabilitySlot[];
+        setAvailability(data);
+      } catch (error) {
+        setAvailabilityError(
+          error instanceof Error ? error.message : "Failed to load availability.",
+        );
+      } finally {
+        setAvailabilityLoading(false);
+      }
+    };
+
+    const loadSessions = async () => {
+      setSessionsLoading(true);
+      try {
+        const response = await fetch("/api/sessions");
+        if (!response.ok) {
+          throw new Error("Failed to load sessions.");
+        }
+        const data = (await response.json()) as SessionRecord[];
+        const relevant = data.filter(
+          (session) =>
+            session.tutorId === tutorId && session.status !== "CANCELLED",
+        );
+        setBookedSessions(relevant);
+      } catch (error) {
+        console.error("Failed to load booked sessions", error);
+      } finally {
+        setSessionsLoading(false);
+      }
+    };
+
+    loadAvailability();
+    loadSessions();
+  }, [tutorId]);
+
+  const bookedSet = useMemo(() => {
+    return new Set(
+      bookedSessions.map((session) =>
+        new Date(session.startTime).toISOString(),
+      ),
+    );
+  }, [bookedSessions]);
+
+  const timeSlots = useMemo(() => {
+    if (!tutorId || availability.length === 0) {
+      return [];
+    }
+
+    const startDate = startOfWeek(new Date(), { weekStartsOn: 0 });
+    const daysToShow = 14;
+    const slots: {
+      key: string;
+      start: Date;
+      end: Date;
+      label: string;
+      disabled: boolean;
+    }[] = [];
+
+    for (let dayOffset = 0; dayOffset < daysToShow; dayOffset += 1) {
+      const currentDay = addDays(startDate, dayOffset);
+      const weekday = currentDay.getDay();
+      const dayAvailability = availability.filter(
+        (slot) => slot.dayOfWeek === weekday,
+      );
+
+      dayAvailability.forEach((slot) => {
+        const [startHour, startMinute] = slot.startTime.split(":").map(Number);
+        const [endHour, endMinute] = slot.endTime.split(":").map(Number);
+        if (
+          Number.isNaN(startHour) ||
+          Number.isNaN(startMinute) ||
+          Number.isNaN(endHour) ||
+          Number.isNaN(endMinute)
+        ) {
+          return;
+        }
+
+        const slotStart = new Date(currentDay);
+        slotStart.setHours(startHour, startMinute, 0, 0);
+        const slotEnd = new Date(currentDay);
+        slotEnd.setHours(endHour, endMinute, 0, 0);
+
+        let cursor = new Date(slotStart);
+        while (cursor < slotEnd) {
+          const hourEnd = addHours(cursor, 1);
+          if (hourEnd > slotEnd) {
+            break;
+          }
+          const key = cursor.toISOString();
+          slots.push({
+            key,
+            start: new Date(cursor),
+            end: new Date(hourEnd),
+            label: format(cursor, "EEE MMM d HH:mm"),
+            disabled: bookedSet.has(key),
+          });
+          cursor = hourEnd;
+        }
+      });
+    }
+
+    return slots;
+  }, [availability, bookedSet, tutorId]);
+
+  const slotsLoading = availabilityLoading || sessionsLoading;
+
+  useEffect(() => {
+    if (!selectedSlot && timeSlots.length > 0) {
+      const firstAvailable = timeSlots.find((slot) => !slot.disabled);
+      if (firstAvailable) {
+        setSelectedSlot(firstAvailable);
+      }
+    }
+  }, [timeSlots, selectedSlot]);
+
+  const handleSlotSelect = (slotKey: string) => {
+    const slot = timeSlots.find((item) => item.key === slotKey);
+    if (slot && !slot.disabled) {
+      setSelectedSlot(slot);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitError(null);
@@ -148,15 +313,8 @@ function BookPageInner() {
       return;
     }
 
-    if (!startTime || !endTime) {
-      setSubmitError("Please choose both start and end times.");
-      return;
-    }
-
-    const start = new Date(startTime);
-    const end = new Date(endTime);
-    if (end <= start) {
-      setSubmitError("End time must be after the start time.");
+    if (!selectedSlot) {
+      setSubmitError("Please select an available time slot.");
       return;
     }
 
@@ -168,8 +326,8 @@ function BookPageInner() {
         body: JSON.stringify({
           tutorId,
           courseId,
-          startTime,
-          endTime,
+          startTime: selectedSlot.start.toISOString(),
+          endTime: selectedSlot.end.toISOString(),
         }),
       });
 
@@ -257,54 +415,72 @@ function BookPageInner() {
         </section>
 
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label
-                htmlFor="startTime"
-                className="block text-sm font-medium text-gray-700"
-              >
-                Start Time
-              </label>
-              <input
-                id="startTime"
-                type="datetime-local"
-                value={startTime}
-                onChange={(event) => setStartTime(event.target.value)}
-                className="mt-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-gray-900 focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20"
-                required
-                disabled={isLoadingDetails || submitting}
-              />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900">
+                Choose a Time
+              </h2>
+              <span className="text-xs text-gray-500">1-hour slots</span>
             </div>
-            <div>
-              <label
-                htmlFor="endTime"
-                className="block text-sm font-medium text-gray-700"
-              >
-                End Time
-              </label>
-              <input
-                id="endTime"
-                type="datetime-local"
-                value={endTime}
-                onChange={(event) => setEndTime(event.target.value)}
-                className="mt-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-gray-900 focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20"
-                required
-                disabled={isLoadingDetails || submitting}
-              />
-            </div>
+
+            {availabilityError ? (
+              <p className="text-sm text-red-600">{availabilityError}</p>
+            ) : null}
+
+            {slotsLoading ? (
+              <p className="text-sm text-gray-600">Loading available slots...</p>
+            ) : timeSlots.length === 0 ? (
+              <p className="text-sm text-gray-500">
+                This tutor has not published availability yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+                {timeSlots.map((slot) => (
+                  <button
+                    key={slot.key}
+                    type="button"
+                    disabled={slot.disabled}
+                    onClick={() => handleSlotSelect(slot.key)}
+                    className={`rounded-lg border px-3 py-2 text-sm transition ${
+                      slot.disabled
+                        ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400"
+                        : selectedSlot?.key === slot.key
+                          ? "border-[var(--color-primary)] bg-[var(--color-primary)]/10 text-[var(--color-primary)]"
+                          : "border-gray-200 text-gray-700 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+                    }`}
+                  >
+                    {slot.label}
+                    {slot.disabled ? " (Booked)" : ""}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {selectedSlot ? (
+              <p className="text-sm text-gray-600">
+                Selected:{" "}
+                <span className="font-semibold text-gray-900">
+                  {selectedSlot.label}
+                </span>
+              </p>
+            ) : null}
 
             {submitError ? (
               <p className="text-sm text-red-600">{submitError}</p>
             ) : null}
 
-            <button
-              type="submit"
-              disabled={submitting || isLoadingDetails}
-              className="w-full rounded-full bg-[var(--color-primary)] px-4 py-3 text-base font-semibold text-white shadow-lg transition hover:bg-[#111827] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? "Booking..." : "Confirm Booking"}
-            </button>
-          </form>
+            <form onSubmit={handleSubmit}>
+              <button
+                type="submit"
+                disabled={
+                  submitting || isLoadingDetails || slotsLoading || !selectedSlot
+                }
+                className="w-full rounded-full bg-[var(--color-primary)] px-4 py-3 text-base font-semibold text-white shadow-lg transition hover:bg-[#111827] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {submitting ? "Booking..." : "Confirm Booking"}
+              </button>
+            </form>
+          </div>
         </section>
       </div>
     </div>
