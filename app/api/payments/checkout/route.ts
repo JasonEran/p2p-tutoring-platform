@@ -5,6 +5,14 @@ import Stripe from "stripe";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/prisma";
 
+type SessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const publicBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -17,7 +25,8 @@ const stripe = stripeSecretKey
 export async function POST(request: Request) {
   try {
     const sessionAuth = await getServerSession(authOptions);
-    const userId = sessionAuth?.user?.id;
+    const sessionUser = sessionAuth?.user as SessionUser | undefined;
+    const userId = sessionUser?.id;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

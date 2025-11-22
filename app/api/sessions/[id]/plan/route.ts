@@ -5,6 +5,14 @@ import { getServerSession } from "next-auth";
 import prisma from "@/lib/prisma";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
+type SessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 type Params = {
   params: Promise<{
     id: string;
@@ -16,7 +24,8 @@ const MODEL = process.env.AI_LESSON_PLAN_MODEL ?? "gemini-2.5-pro";
 export async function POST(request: Request, { params }: Params) {
   try {
     const sessionAuth = await getServerSession(authOptions);
-    const userId = sessionAuth?.user?.id;
+    const sessionUser = sessionAuth?.user as SessionUser | undefined;
+    const userId = sessionUser?.id;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

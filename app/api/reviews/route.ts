@@ -4,10 +4,19 @@ import { getServerSession } from "next-auth";
 import prisma from "@/lib/prisma";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
+type SessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 export async function POST(request: Request) {
   try {
     const session = await getServerSession(authOptions);
-    const studentId = session?.user?.id;
+    const sessionUser = session?.user as SessionUser | undefined;
+    const studentId = sessionUser?.id;
 
     if (!studentId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -87,4 +96,3 @@ export async function POST(request: Request) {
     );
   }
 }
-
