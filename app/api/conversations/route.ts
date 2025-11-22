@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/prisma";
+import { sendNewMessageEmail } from "@/lib/mail";
 
 const participantSelect = {
   id: true,
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
 
     const receiver = await prisma.user.findUnique({
       where: { id: receiverId },
-      select: { id: true },
+      select: { id: true, email: true, name: true },
     });
 
     if (!receiver) {
@@ -93,6 +94,13 @@ export async function POST(request: Request) {
 
       return message;
     });
+
+    if (receiver.email) {
+      sendNewMessageEmail(
+        receiver.email,
+        conversationMessage.sender?.name ?? "A fellow student",
+      );
+    }
 
     return NextResponse.json(conversationMessage, { status: 201 });
   } catch (error) {

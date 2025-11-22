@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
+import { sendWelcomeEmail } from "@/lib/mail";
 
 export async function POST(request: Request) {
   try {
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    await prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         name,
         email,
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
         universityId,
       },
     });
+
+    sendWelcomeEmail(user.email, user.name ?? "");
 
     return NextResponse.json({ message: "User created." }, { status: 201 });
   } catch (error) {
@@ -63,4 +66,3 @@ export async function POST(request: Request) {
     );
   }
 }
-

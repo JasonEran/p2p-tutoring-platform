@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 
 import prisma from "@/lib/prisma";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { sendSessionStatusEmail } from "@/lib/mail";
 
 export async function GET() {
   try {
@@ -97,6 +98,14 @@ export async function POST(request: Request) {
         review: true,
       },
     });
+
+    if (newSession.tutor?.email) {
+      sendSessionStatusEmail(
+        newSession.tutor.email,
+        "New Request",
+        newSession.course?.title ?? "Tutoring Session",
+      );
+    }
 
     return NextResponse.json(newSession, { status: 201 });
   } catch (error) {

@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 
 import prisma from "@/lib/prisma";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { sendSessionStatusEmail } from "@/lib/mail";
 
 type Params = {
   params: Promise<{
@@ -117,6 +118,14 @@ export async function PATCH(request: Request, { params }: Params) {
         student: true,
       },
     });
+
+    if (isTutor && updatedSession.student?.email) {
+      sendSessionStatusEmail(
+        updatedSession.student.email,
+        status === "CONFIRMED" ? "Session Confirmed" : "Session Update",
+        updatedSession.course?.title ?? "Tutoring Session",
+      );
+    }
 
     return NextResponse.json(updatedSession, { status: 200 });
   } catch (error) {
