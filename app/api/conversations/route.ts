@@ -5,6 +5,14 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/prisma";
 import { sendNewMessageEmail } from "@/lib/mail";
 
+type SessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 const participantSelect = {
   id: true,
   name: true,
@@ -17,7 +25,8 @@ const sanitizeInput = (value: unknown) =>
 export async function POST(request: Request) {
   try {
     const session = await getServerSession(authOptions);
-    const senderId = session?.user?.id;
+    const sender = session?.user as SessionUser | undefined;
+    const senderId = sender?.id;
 
     if (!senderId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -115,7 +124,8 @@ export async function POST(request: Request) {
 export async function GET() {
   try {
     const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
+    const sessionUser = session?.user as SessionUser | undefined;
+    const userId = sessionUser?.id;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
