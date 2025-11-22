@@ -5,6 +5,7 @@ import {
   ChangeEvent,
   FormEvent,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 
@@ -28,6 +29,7 @@ const ROLE_OPTIONS = ["STUDENT", "TUTOR"] as const;
 export default function UsersPage() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<(typeof ROLE_OPTIONS)[number]>("STUDENT");
@@ -102,6 +104,20 @@ export default function UsersPage() {
       console.error("Failed to refresh users", error);
     }
   };
+
+  const USERS_PER_PAGE = 10;
+  const totalPages = Math.max(1, Math.ceil(users.length / USERS_PER_PAGE));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  const paginatedUsers = useMemo(() => {
+    const start = (currentPage - 1) * USERS_PER_PAGE;
+    return users.slice(start, start + USERS_PER_PAGE);
+  }, [users, currentPage]);
 
   const handleEditClick = (user: User) => {
     setEditingId(user.id);
@@ -269,7 +285,30 @@ export default function UsersPage() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold mb-4">Existing Users</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Existing Users</h2>
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+              className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Prev
+            </button>
+            <span>
+              Page {currentPage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+              disabled={currentPage === totalPages}
+              className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Next
+            </button>
+          </div>
+        </div>
         {users.length === 0 ? (
           <p>No users found.</p>
         ) : (
@@ -286,7 +325,7 @@ export default function UsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {users.map((user) => (
+                {paginatedUsers.map((user) => (
                   <tr key={user.id} className="hover:bg-gray-50">
                     <td className="border-b px-4 py-2">
                       {editingId === user.id ? (

@@ -42,6 +42,7 @@ function SessionsPageInner() {
   const [users, setUsers] = useState<User[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
+  const [currentSessionsPage, setCurrentSessionsPage] = useState(1);
   const [studentId, setStudentId] = useState("");
   const [tutorId, setTutorId] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
@@ -129,6 +130,23 @@ function SessionsPageInner() {
       console.error("Failed to refresh sessions", error);
     }
   };
+
+  const SESSIONS_PER_PAGE = 10;
+  const totalSessionPages = Math.max(
+    1,
+    Math.ceil(sessions.length / SESSIONS_PER_PAGE),
+  );
+
+  useEffect(() => {
+    if (currentSessionsPage > totalSessionPages) {
+      setCurrentSessionsPage(totalSessionPages);
+    }
+  }, [totalSessionPages, currentSessionsPage]);
+
+  const paginatedSessions = useMemo(() => {
+    const start = (currentSessionsPage - 1) * SESSIONS_PER_PAGE;
+    return sessions.slice(start, start + SESSIONS_PER_PAGE);
+  }, [sessions, currentSessionsPage]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -342,7 +360,36 @@ function SessionsPageInner() {
       </section>
 
       <section>
-        <h2 className="text-xl font-semibold mb-4">Scheduled Sessions</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Scheduled Sessions</h2>
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentSessionsPage((prev) => Math.max(1, prev - 1))
+              }
+              disabled={currentSessionsPage === 1}
+              className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Prev
+            </button>
+            <span>
+              Page {currentSessionsPage} / {totalSessionPages}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentSessionsPage((prev) =>
+                  Math.min(totalSessionPages, prev + 1),
+                )
+              }
+              disabled={currentSessionsPage === totalSessionPages}
+              className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Next
+            </button>
+          </div>
+        </div>
         {sessions.length === 0 ? (
           <p>No sessions scheduled.</p>
         ) : (
@@ -359,7 +406,7 @@ function SessionsPageInner() {
                 </tr>
               </thead>
               <tbody>
-                {sessions.map((session) => (
+                {paginatedSessions.map((session) => (
                   <tr key={session.id} className="hover:bg-gray-50">
                     <td className="border-b px-4 py-2">
                       {session.student?.name ?? "Unknown Student"}

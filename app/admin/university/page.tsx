@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 type University = {
   id: string;
@@ -18,6 +18,7 @@ export default function CreateUniversityPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const fetchUniversities = useCallback(async () => {
     setListLoading(true);
@@ -170,12 +171,52 @@ export default function CreateUniversityPage() {
     }
   };
 
+  const UNIVERSITIES_PER_PAGE = 10;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(universities.length / UNIVERSITIES_PER_PAGE),
+  );
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [totalPages, currentPage]);
+
+  const paginatedUniversities = useMemo(() => {
+    const start = (currentPage - 1) * UNIVERSITIES_PER_PAGE;
+    return universities.slice(start, start + UNIVERSITIES_PER_PAGE);
+  }, [universities, currentPage]);
+
   return (
     <main className="mx-auto flex max-w-md flex-col gap-6 p-6">
       <h1 className="text-2xl font-semibold">Create New University</h1>
 
       <section className="flex flex-col gap-3 rounded border border-gray-200 p-4">
-        <h2 className="text-lg font-medium">Existing Universities</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-medium">Existing Universities</h2>
+          <div className="flex items-center gap-2 text-xs text-gray-600">
+            <button
+              type="button"
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              disabled={currentPage === 1}
+              className="rounded border border-gray-300 px-2 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Prev
+            </button>
+            <span>
+              Page {currentPage} / {totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+              disabled={currentPage === totalPages}
+              className="rounded border border-gray-300 px-2 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Next
+            </button>
+          </div>
+        </div>
         {listLoading && <p className="text-sm text-gray-600">Loading...</p>}
         {!listLoading && listError && (
           <p className="text-sm text-red-600">{listError}</p>
@@ -185,7 +226,7 @@ export default function CreateUniversityPage() {
         )}
         {!listLoading && !listError && universities.length > 0 && (
           <ul className="space-y-2 text-sm text-gray-800">
-            {universities.map((university) => {
+            {paginatedUniversities.map((university) => {
               const isEditing = editingId === university.id;
               return (
                 <li

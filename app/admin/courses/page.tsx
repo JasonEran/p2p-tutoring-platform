@@ -68,6 +68,7 @@ export default function CoursesPage() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [currentUniPage, setCurrentUniPage] = useState(1);
+  const [currentCoursePage, setCurrentCoursePage] = useState(1);
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [universityId, setUniversityId] = useState("");
@@ -160,6 +161,23 @@ export default function CoursesPage() {
       console.error("Failed to refresh courses", error);
     }
   };
+
+  const COURSES_PER_PAGE = 10;
+  const totalCoursePages = Math.max(
+    1,
+    Math.ceil(courses.length / COURSES_PER_PAGE),
+  );
+
+  useEffect(() => {
+    if (currentCoursePage > totalCoursePages) {
+      setCurrentCoursePage(totalCoursePages);
+    }
+  }, [totalCoursePages, currentCoursePage]);
+
+  const paginatedCourses = useMemo(() => {
+    const start = (currentCoursePage - 1) * COURSES_PER_PAGE;
+    return courses.slice(start, start + COURSES_PER_PAGE);
+  }, [courses, currentCoursePage]);
 
   const UNIVERSITIES_PER_PAGE = 10;
   const totalUniPages = Math.max(
@@ -632,20 +650,50 @@ export default function CoursesPage() {
           <h2 className="text-xl font-semibold text-gray-900">
             Existing Courses
           </h2>
-          <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
-            <button
-              type="button"
-              onClick={handleBatchEmbed}
-              disabled={
-                isBatchEmbedding || courses.every((course) => !course.syllabusText)
-              }
-              className="rounded-md border border-purple-200 px-4 py-2 text-sm font-semibold text-purple-700 transition hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isBatchEmbedding ? "Embedding All..." : "Generate All Embeddings"}
-            </button>
-            {batchEmbeddingError ? (
-              <p className="text-xs text-red-600">{batchEmbeddingError}</p>
-            ) : null}
+          <div className="flex flex-col items-end gap-3">
+            <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+              <button
+                type="button"
+                onClick={handleBatchEmbed}
+                disabled={
+                  isBatchEmbedding ||
+                  courses.every((course) => !course.syllabusText)
+                }
+                className="rounded-md border border-purple-200 px-4 py-2 text-sm font-semibold text-purple-700 transition hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isBatchEmbedding ? "Embedding All..." : "Generate All Embeddings"}
+              </button>
+              {batchEmbeddingError ? (
+                <p className="text-xs text-red-600">{batchEmbeddingError}</p>
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentCoursePage((prev) => Math.max(1, prev - 1))
+                }
+                disabled={currentCoursePage === 1}
+                className="rounded-md border border-gray-200 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Prev
+              </button>
+              <span>
+                Page {currentCoursePage} / {totalCoursePages}
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentCoursePage((prev) =>
+                    Math.min(totalCoursePages, prev + 1),
+                  )
+                }
+                disabled={currentCoursePage === totalCoursePages}
+                className="rounded-md border border-gray-200 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Next
+              </button>
+            </div>
           </div>
         </div>
         {isBatchEmbedding ? (
@@ -697,7 +745,7 @@ export default function CoursesPage() {
                 </tr>
               </thead>
               <tbody>
-                {courses.map((course) => (
+                {paginatedCourses.map((course) => (
                   <tr key={course.id} className="border-b border-gray-100">
                     <td className="px-4 py-3 text-gray-800">
                       {editingId === course.id ? (
