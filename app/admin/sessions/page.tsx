@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ChangeEvent,
@@ -36,7 +37,7 @@ type Session = {
 
 const STATUS_OPTIONS = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"];
 
-export default function SessionsPage() {
+function SessionsPageInner() {
   const searchParams = useSearchParams();
   const [users, setUsers] = useState<User[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -457,5 +458,13 @@ export default function SessionsPage() {
         )}
       </section>
     </div>
+  );
+}
+
+export default function SessionsPage() {
+  return (
+    <Suspense fallback={<div className="p-6">Loading sessions...</div>}>
+      <SessionsPageInner />
+    </Suspense>
   );
 }

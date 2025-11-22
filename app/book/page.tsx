@@ -1,6 +1,7 @@
 'use client';
 
 import Link from "next/link";
+import { Suspense, type PropsWithChildren } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
@@ -16,11 +17,21 @@ type CourseInfo = {
   code: string;
 };
 
-export default function BookPage() {
+function BookPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tutorId = searchParams?.get("tutorId") ?? "";
-  const courseId = searchParams?.get("courseId") ?? "";
+  const [initialTutorId, setInitialTutorId] = useState("");
+  const [initialCourseId, setInitialCourseId] = useState("");
+
+  useEffect(() => {
+    const tutorValue = searchParams?.get("tutorId") ?? "";
+    const courseValue = searchParams?.get("courseId") ?? "";
+    setInitialTutorId(tutorValue);
+    setInitialCourseId(courseValue);
+  }, [searchParams]);
+
+  const tutorId = initialTutorId;
+  const courseId = initialCourseId;
 
   const [tutor, setTutor] = useState<TutorInfo | null>(null);
   const [course, setCourse] = useState<CourseInfo | null>(null);
@@ -300,3 +311,10 @@ export default function BookPage() {
   );
 }
 
+export default function BookPage(props: PropsWithChildren) {
+  return (
+    <Suspense fallback={<div className="p-6">Loading booking form...</div>}>
+      <BookPageInner {...props} />
+    </Suspense>
+  );
+}
