@@ -133,7 +133,7 @@ export async function PATCH(request: Request, { params }: Params) {
       sendSessionStatusEmail(
         updatedSession.student.email,
         status === "CONFIRMED" ? "Session Confirmed" : "Session Update",
-        updatedSession.course?.title ?? "Tutoring Session",
+        updatedSession,
       );
     }
 

@@ -110,11 +110,7 @@ export async function POST(request: Request) {
     });
 
     if (newSession.tutor?.email) {
-      sendSessionStatusEmail(
-        newSession.tutor.email,
-        "New Request",
-        newSession.course?.title ?? "Tutoring Session",
-      );
+      sendSessionStatusEmail(newSession.tutor.email, "New Request", newSession);
     }
 
     return NextResponse.json(newSession, { status: 201 });
