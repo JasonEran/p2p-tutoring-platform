@@ -11,6 +11,8 @@ type Session = {
   startTime: string;
   endTime: string;
   status: string;
+  isPaid?: boolean;
+  price?: string | number | null;
   review?:
     | {
         id: string;
@@ -217,6 +219,46 @@ export default function DashboardPage() {
   const renderActions = (session: Session, context: "learning" | "teaching") => {
     if (context === "learning") {
       const buttons: JSX.Element[] = [];
+
+      if (session.status === "CONFIRMED" && !session.isPaid) {
+        const paymentLabel =
+          typeof session.price === "number" || typeof session.price === "string"
+            ? Number(session.price).toFixed(2)
+            : null;
+        buttons.push(
+          <button
+            key="pay"
+            type="button"
+            onClick={async () => {
+              try {
+                const response = await fetch("/api/payments/checkout", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ sessionId: session.id }),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || typeof data?.url !== "string") {
+                  throw new Error(
+                    typeof data?.error === "string"
+                      ? data.error
+                      : "Unable to start payment.",
+                  );
+                }
+                window.location.href = data.url;
+              } catch (error) {
+                alert(
+                  error instanceof Error
+                    ? error.message
+                    : "Payment could not be initiated.",
+                );
+              }
+            }}
+            className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+          >
+            {`Pay Now${paymentLabel ? ` ($${paymentLabel})` : ""}`}
+          </button>,
+        );
+      }
 
       if (session.status !== "CANCELLED") {
         buttons.push(

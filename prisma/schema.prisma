@@ -68,12 +68,15 @@ model Course {
 }
 
 model Session {
-  id        String        @id @default(cuid())
-  startTime DateTime
-  endTime   DateTime
-  status    SessionStatus @default(PENDING)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id              String        @id @default(cuid())
+  startTime       DateTime
+  endTime         DateTime
+  status          SessionStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  isPaid          Boolean       @default(false)
+  stripeSessionId String?
+  price           Decimal?
 
   studentId String
   student   User   @relation("StudentSessions", fields: [studentId], references: [id])
