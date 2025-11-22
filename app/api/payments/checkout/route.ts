@@ -65,7 +65,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const hourlyRate = tutoringSession.tutor?.hourlyRate;
+    const hourlyRateDecimal = tutoringSession.tutor?.hourlyRate;
+    const hourlyRate =
+      typeof hourlyRateDecimal === "number"
+        ? hourlyRateDecimal
+        : hourlyRateDecimal
+          ? Number(hourlyRateDecimal)
+          : null;
+
     if (!hourlyRate || hourlyRate <= 0) {
       return NextResponse.json(
         { error: "Tutor has not configured a rate yet." },
