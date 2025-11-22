@@ -5,6 +5,14 @@ import prisma from "@/lib/prisma";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { sendSessionStatusEmail } from "@/lib/mail";
 
+type SessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 type Params = {
   params: Promise<{
     id: string;
@@ -16,7 +24,8 @@ const TUTOR_ALLOWED_STATUSES = new Set(["CONFIRMED", "CANCELLED"]);
 export async function GET(request: Request, { params }: Params) {
   try {
     const sessionAuth = await getServerSession(authOptions);
-    const userId = sessionAuth?.user?.id;
+    const sessionUser = sessionAuth?.user as SessionUser | undefined;
+    const userId = sessionUser?.id;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -54,7 +63,8 @@ export async function GET(request: Request, { params }: Params) {
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const sessionAuth = await getServerSession(authOptions);
-    const userId = sessionAuth?.user?.id;
+    const sessionUser = sessionAuth?.user as SessionUser | undefined;
+    const userId = sessionUser?.id;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
