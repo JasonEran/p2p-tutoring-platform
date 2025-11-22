@@ -4,6 +4,14 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/prisma";
 
+type SessionUser = {
+  id?: string;
+  role?: string;
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
+
 const participantSelect = {
   id: true,
   name: true,
@@ -19,7 +27,8 @@ type RouteContext = {
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
+    const sessionUser = session?.user as SessionUser | undefined;
+    const userId = sessionUser?.id;
 
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
