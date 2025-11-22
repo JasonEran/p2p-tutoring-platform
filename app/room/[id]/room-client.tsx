@@ -26,10 +26,12 @@ type RoomClientProps = {
   appId: string;
 };
 
+type AgoraReactClient = Parameters<typeof AgoraRTCProvider>[0]["client"];
+
 type VideoCallProps = {
   channelName: string;
   appId: string;
-  client: IAgoraRTCClient;
+  client: AgoraReactClient;
 };
 
 function VideoCall({ channelName, appId, client }: VideoCallProps) {
@@ -400,8 +402,9 @@ useEffect(
 }
 
 function RoomClient({ channelId, appId }: RoomClientProps) {
-  const baseClient = useMemo(
-    () => AgoraRTC.createClient({ codec: "vp8", mode: "rtc" }),
+  const baseClient = useMemo<AgoraReactClient>(
+    () =>
+      AgoraRTC.createClient({ codec: "vp8", mode: "rtc" }) as unknown as AgoraReactClient,
     [],
   );
   const client = useRTCClient(baseClient);
