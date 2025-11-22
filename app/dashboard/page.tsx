@@ -115,8 +115,8 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading && userRole && userRole !== "STUDENT") {
-      router.replace(userRole === "TUTOR" ? "/tutor" : "/admin");
+    if (!authLoading && userRole === "ADMIN") {
+      router.replace("/admin");
     }
   }, [authLoading, userRole, router]);
 
@@ -383,6 +383,7 @@ export default function DashboardPage() {
     );
   };
 
+  const isTutor = userRole === "TUTOR";
   const renderContent = () => {
     if (authLoading) {
       return (
@@ -400,10 +401,10 @@ export default function DashboardPage() {
       );
     }
 
-    if (userRole && userRole !== "STUDENT") {
+    if (userRole && userRole !== "STUDENT" && userRole !== "TUTOR") {
       return (
         <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-          Redirecting you to the {userRole === "TUTOR" ? "tutor" : "admin"} console...
+          Redirecting you to the admin console...
         </div>
       );
     }
@@ -442,6 +443,26 @@ export default function DashboardPage() {
 
     return (
       <div className="space-y-8">
+        {isTutor ? (
+          <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-blue-900">
+                  Manage Your Weekly Availability
+                </h2>
+                <p className="text-sm text-blue-800">
+                  Keep your schedule up to date so students can book you only when you&apos;re free.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/schedule"
+                className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
+              >
+                Edit Availability
+              </Link>
+            </div>
+          </section>
+        ) : null}
         {renderSection("Teaching", teachingSessions, "teaching")}
         {renderSection("Learning", learningSessions, "learning")}
         {teachingSessions.length === 0 && learningSessions.length === 0 ? (
@@ -471,6 +492,14 @@ export default function DashboardPage() {
             >
               Open Inbox
             </Link>
+            {isTutor ? (
+              <Link
+                href="/dashboard/schedule"
+                className="rounded-full border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+              >
+                Manage Availability
+              </Link>
+            ) : null}
             <Link
               href="/settings"
               className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-gray-900"
