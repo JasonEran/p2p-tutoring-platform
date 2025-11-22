@@ -4,6 +4,7 @@ import {
   ChangeEvent,
   FormEvent,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 
@@ -66,6 +67,7 @@ type Course = {
 export default function CoursesPage() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [currentUniPage, setCurrentUniPage] = useState(1);
   const [code, setCode] = useState("");
   const [title, setTitle] = useState("");
   const [universityId, setUniversityId] = useState("");
@@ -103,6 +105,14 @@ export default function CoursesPage() {
   const [embedErrorCourseId, setEmbedErrorCourseId] = useState<string | null>(
     null,
   );
+  const [isBatchEmbedding, setIsBatchEmbedding] = useState(false);
+  const [batchEmbeddingProgress, setBatchEmbeddingProgress] = useState({
+    processed: 0,
+    total: 0,
+  });
+  const [batchEmbeddingError, setBatchEmbeddingError] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -150,6 +160,23 @@ export default function CoursesPage() {
       console.error("Failed to refresh courses", error);
     }
   };
+
+  const UNIVERSITIES_PER_PAGE = 10;
+  const totalUniPages = Math.max(
+    1,
+    Math.ceil(universities.length / UNIVERSITIES_PER_PAGE),
+  );
+
+  useEffect(() => {
+    if (currentUniPage > totalUniPages) {
+      setCurrentUniPage(totalUniPages);
+    }
+  }, [totalUniPages, currentUniPage]);
+
+  const paginatedUniversities = useMemo(() => {
+    const start = (currentUniPage - 1) * UNIVERSITIES_PER_PAGE;
+    return universities.slice(start, start + UNIVERSITIES_PER_PAGE);
+  }, [universities, currentUniPage]);
 
   const uploadSyllabusFile = async (file: File) => {
     const formData = new FormData();
@@ -412,26 +439,27 @@ export default function CoursesPage() {
     }
   };
 
+  const embedCourseRequest = async (id: string) => {
+    const res = await fetch(`/api/courses/${id}/embed`, {
+      method: "POST",
+    });
+
+    if (!res.ok) {
+      const errorBody = await res.json().catch(() => ({}));
+      const message =
+        typeof errorBody?.error === "string"
+          ? errorBody.error
+          : "Failed to generate embedding.";
+      throw new Error(message);
+    }
+  };
+
   const handleEmbedCourse = async (id: string) => {
     setEmbedError(null);
     setEmbedErrorCourseId(null);
     setEmbeddingCourseId(id);
     try {
-      const res = await fetch(`/api/courses/${id}/embed`, {
-        method: "POST",
-      });
-
-      if (!res.ok) {
-        const errorBody = await res.json().catch(() => ({}));
-        const message =
-          typeof errorBody?.error === "string"
-            ? errorBody.error
-            : "Failed to generate embedding.";
-        setEmbedError(message);
-        setEmbedErrorCourseId(id);
-        return;
-      }
-
+      await embedCourseRequest(id);
       await refreshCourses();
     } catch (error) {
       setEmbedError(
@@ -440,6 +468,35 @@ export default function CoursesPage() {
       setEmbedErrorCourseId(id);
     } finally {
       setEmbeddingCourseId(null);
+    }
+  };
+
+  const handleBatchEmbed = async () => {
+    const eligible = courses.filter((course) => course.syllabusText);
+    if (!eligible.length) {
+      setBatchEmbeddingError("No courses with syllabus available for embedding.");
+      return;
+    }
+
+    setBatchEmbeddingError(null);
+    setIsBatchEmbedding(true);
+    setBatchEmbeddingProgress({ processed: 0, total: eligible.length });
+
+    try {
+      for (let i = 0; i < eligible.length; i += 1) {
+        await embedCourseRequest(eligible[i].id);
+        setBatchEmbeddingProgress({
+          processed: i + 1,
+          total: eligible.length,
+        });
+      }
+      await refreshCourses();
+    } catch (error) {
+      setBatchEmbeddingError(
+        error instanceof Error ? error.message : "Batch embedding failed.",
+      );
+    } finally {
+      setIsBatchEmbedding(false);
     }
   };
 
@@ -525,9 +582,96 @@ export default function CoursesPage() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold text-gray-900">
-          Existing Courses
-        </h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold text-gray-900">
+            University Directory
+          </h2>
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <button
+              type="button"
+              onClick={() => setCurrentUniPage((prev) => Math.max(1, prev - 1))}
+              disabled={currentUniPage === 1}
+              className="rounded-md border border-gray-200 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Prev
+            </button>
+            <span>
+              Page {currentUniPage} / {totalUniPages}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setCurrentUniPage((prev) => Math.min(totalUniPages, prev + 1))
+              }
+              disabled={currentUniPage === totalUniPages}
+              className="rounded-md border border-gray-200 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+        {paginatedUniversities.length === 0 ? (
+          <p className="text-sm text-gray-500">No universities available.</p>
+        ) : (
+          <div className="grid gap-3 rounded-lg bg-[var(--color-surface)] p-4 shadow-sm lg:grid-cols-2">
+            {paginatedUniversities.map((uni) => (
+              <div
+                key={uni.id}
+                className="rounded-md border border-gray-200 bg-white p-4 text-sm text-gray-800"
+              >
+                <p className="font-semibold text-gray-900">{uni.name}</p>
+                <p className="text-xs text-gray-500 break-all">{uni.id}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Existing Courses
+          </h2>
+          <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={handleBatchEmbed}
+              disabled={
+                isBatchEmbedding || courses.every((course) => !course.syllabusText)
+              }
+              className="rounded-md border border-purple-200 px-4 py-2 text-sm font-semibold text-purple-700 transition hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isBatchEmbedding ? "Embedding All..." : "Generate All Embeddings"}
+            </button>
+            {batchEmbeddingError ? (
+              <p className="text-xs text-red-600">{batchEmbeddingError}</p>
+            ) : null}
+          </div>
+        </div>
+        {isBatchEmbedding ? (
+          <div className="mb-4 rounded-lg border border-purple-100 bg-purple-50 p-4 text-sm text-purple-800">
+            <p className="font-semibold">Generating embeddings...</p>
+            <div className="mt-2 h-2 w-full rounded-full bg-purple-200">
+              <div
+                className="h-full rounded-full bg-purple-600 transition-all"
+                style={{
+                  width:
+                    batchEmbeddingProgress.total > 0
+                      ? `${
+                          (batchEmbeddingProgress.processed /
+                            batchEmbeddingProgress.total) *
+                          100
+                        }%`
+                      : "0%",
+                }}
+              />
+            </div>
+            <p className="mt-2 text-xs">
+              {batchEmbeddingProgress.processed} /{" "}
+              {batchEmbeddingProgress.total} courses processed.
+            </p>
+          </div>
+        ) : null}
         {courses.length === 0 ? (
           <p className="text-gray-700">No courses found.</p>
         ) : (
