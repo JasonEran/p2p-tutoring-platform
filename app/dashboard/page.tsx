@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 type Session = {
   id: string;
@@ -218,7 +218,7 @@ export default function DashboardPage() {
 
   const renderActions = (session: Session, context: "learning" | "teaching") => {
     if (context === "learning") {
-      const buttons: JSX.Element[] = [];
+      const buttons: ReactNode[] = [];
 
       if (session.status === "CONFIRMED" && !session.isPaid) {
         const paymentLabel =
