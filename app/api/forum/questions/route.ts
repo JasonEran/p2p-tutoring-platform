@@ -21,7 +21,11 @@ export async function GET(request: Request) {
             courseId,
           }
         : undefined,
-      include: { student: true, course: true },
+      include: {
+        student: true,
+        course: true,
+        _count: { select: { answers: true } },
+      },
       orderBy: { createdAt: "desc" },
     });
 
@@ -66,7 +70,11 @@ export async function POST(request: Request) {
         courseId,
         studentId,
       },
-      include: { student: true, course: true },
+      include: {
+        student: true,
+        course: true,
+        _count: { select: { answers: true } },
+      },
     });
 
     return NextResponse.json(newQuestion, { status: 201 });

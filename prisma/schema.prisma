@@ -49,6 +49,7 @@ model User {
   conversationsReceived  Conversation[] @relation("UserBConversations")
   messagesSent           Message[]      @relation("UserMessages")
   questionsAsked         Question[]
+  answersGiven           Answer[]
 }
 
 model Course {
@@ -179,6 +180,20 @@ model Question {
 
   courseId String
   course   Course @relation(fields: [courseId], references: [id])
+
+  answers Answer[]
+}
+
+model Answer {
+  id        String   @id @default(cuid())
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id])
+
+  authorId String
+  author   User @relation(fields: [authorId], references: [id])
 }
 
 model PromoCode {

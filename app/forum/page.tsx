@@ -1,5 +1,6 @@
 'use client';
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 type CourseOption = {
@@ -22,6 +23,9 @@ type QuestionWithRelations = {
     code: string;
     title: string;
   } | null;
+  _count?: {
+    answers: number;
+  };
 };
 
 const PREVIEW_LIMIT = 100;
@@ -372,7 +376,12 @@ export default function ForumPage() {
                       {formatRelativeTime(question.createdAt) || "Just now"}
                     </span>
                   </div>
-                  <h3 className="mt-3 text-lg font-semibold text-slate-900">{question.title}</h3>
+                  <Link
+                    href={`/forum/${question.id}`}
+                    className="mt-3 inline-block text-lg font-semibold text-slate-900 transition hover:text-indigo-600"
+                  >
+                    {question.title}
+                  </Link>
                   <p className="mt-2 text-sm text-slate-600">
                     {getPreview(question.content)}
                   </p>
@@ -381,9 +390,15 @@ export default function ForumPage() {
                     {question.course?.title ?? "Course discussion"}
                   </p>
                 </div>
-                <div className="self-start rounded-2xl border border-slate-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  0 Answers
-                </div>
+                <Link
+                  href={`/forum/${question.id}`}
+                  className="self-start rounded-2xl border border-slate-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 transition hover:border-indigo-200 hover:text-indigo-600"
+                >
+                  {(() => {
+                    const answersCount = question._count?.answers ?? 0;
+                    return `${answersCount} ${answersCount === 1 ? "Answer" : "Answers"}`;
+                  })()}
+                </Link>
               </div>
             </article>
           ))}
