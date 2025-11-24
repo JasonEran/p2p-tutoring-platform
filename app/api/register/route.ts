@@ -1,8 +1,9 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
-import prisma from "@/lib/prisma";
 import { sendWelcomeEmail } from "@/lib/mail";
+import prisma from "@/lib/prisma";
+import { logActivity } from "@/lib/logger";
 
 export async function POST(request: Request) {
   try {
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
     });
 
     sendWelcomeEmail(user.email, user.name ?? "");
+    await logActivity("USER_REGISTER", { email: user.email, role: user.role });
 
     return NextResponse.json({ message: "User created." }, { status: 201 });
   } catch (error) {

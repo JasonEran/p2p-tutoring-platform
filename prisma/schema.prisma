@@ -67,8 +67,8 @@ model Course {
   universityId String
   university   University @relation(fields: [universityId], references: [id])
 
-  tutors   User[]    @relation("TutorCourses")
-  sessions Session[]
+  tutors    User[]     @relation("TutorCourses")
+  sessions  Session[]
   questions Question[]
 }
 
@@ -193,12 +193,12 @@ model Answer {
   question   Question @relation(fields: [questionId], references: [id])
 
   authorId String
-  author   User @relation(fields: [authorId], references: [id])
+  author   User   @relation(fields: [authorId], references: [id])
 }
 
 model PromoCode {
-  id              String @id @default(cuid())
-  code            String @unique
+  id              String  @id @default(cuid())
+  code            String  @unique
   discountPercent Int
   isActive        Boolean @default(true)
   maxUses         Int?
@@ -213,4 +213,11 @@ model Waitlist {
   courseOfInterest String?
   phone            String?
   createdAt        DateTime @default(now())
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  action    String
+  details   String?  @db.Text
+  createdAt DateTime @default(now())
 }

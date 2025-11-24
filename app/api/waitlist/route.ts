@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
-import prisma from "@/lib/prisma";
 import { sendWaitlistEmail } from "@/lib/mail";
+import prisma from "@/lib/prisma";
+import { logActivity } from "@/lib/logger";
 
 export async function POST(request: Request) {
   try {
@@ -29,6 +30,12 @@ export async function POST(request: Request) {
         courseOfInterest: course || null,
         phone: phone || null,
       },
+    });
+
+    await logActivity("WAITLIST_JOIN", {
+      email,
+      university,
+      role: role || "STUDENT",
     });
 
     await sendWaitlistEmail(email, {
