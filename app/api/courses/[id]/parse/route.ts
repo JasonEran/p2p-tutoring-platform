@@ -5,9 +5,11 @@ import { Readable } from "node:stream";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
 
 import prisma from "@/lib/prisma";
 import { getOssClient } from "@/lib/oss";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 let workerReady = false;
 
@@ -119,6 +121,13 @@ async function streamToBuffer(
 
 export async function POST(request: Request, { params }: Params) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as { id?: string | null; role?: string | null } | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     ensurePdfWorker();
 
     const { id: courseId } = await params;
