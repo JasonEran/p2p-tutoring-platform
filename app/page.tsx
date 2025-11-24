@@ -190,6 +190,39 @@ export default async function LandingPage() {
           <p>🚀 Alpha Stage (Invite Only)</p>
         </section>
 
+        <section className="rounded-3xl border border-white/10 bg-slate-900 p-8 shadow-lg">
+          <p className="text-sm font-semibold uppercase tracking-wide text-white/60">
+            How it works
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold text-white">
+            Stop Searching Keywords. Start Matching Syllabus.
+          </h2>
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
+            <article className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl">🔍</p>
+              <h3 className="mt-3 text-lg font-semibold text-white">Upload or Search</h3>
+              <p className="mt-2 text-sm text-white/70">
+                Drop in your syllabus PDF or type the course code you need help with.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl">✨</p>
+              <h3 className="mt-3 text-lg font-semibold text-white">Vector Matching</h3>
+              <p className="mt-2 text-sm text-white/70">
+                Our AI converts your syllabus into embeddings and matches you to peers from the same
+                lecture.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl">🏆</p>
+              <h3 className="mt-3 text-lg font-semibold text-white">Ace Your Exam</h3>
+              <p className="mt-2 text-sm text-white/70">
+                Meet in our classroom, sync calendars, and walk into exams already prepped.
+              </p>
+            </article>
+          </div>
+        </section>
+
         <section className="rounded-3xl border border-white/10 bg-white/5 p-8 shadow-lg">
           <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
@@ -247,6 +280,36 @@ export default async function LandingPage() {
           </div>
         </section>
 
+        <section className="rounded-3xl border border-white/10 bg-slate-900 p-8 shadow-lg">
+          <p className="text-sm font-semibold uppercase tracking-wide text-white/60">
+            Why Choose Peers?
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold text-white">The Peer Advantage</h2>
+          <div className="mt-6 grid gap-6 md:grid-cols-3">
+            <article className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl">✅</p>
+              <h3 className="mt-3 text-lg font-semibold text-white">Context Aware</h3>
+              <p className="mt-2 text-sm text-white/70">
+                They know your professor&apos;s tricky exam style and share the same lecture notes.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl">💸</p>
+              <h3 className="mt-3 text-lg font-semibold text-white">Affordable</h3>
+              <p className="mt-2 text-sm text-white/70">
+                Peer sessions cost less than agencies, so more students can afford personalized help.
+              </p>
+            </article>
+            <article className="rounded-2xl border border-white/10 bg-white/5 p-5">
+              <p className="text-2xl">🔒</p>
+              <h3 className="mt-3 text-lg font-semibold text-white">Verified</h3>
+              <p className="mt-2 text-sm text-white/70">
+                We only approve tutors with documented A-grade transcripts for the course they teach.
+              </p>
+            </article>
+          </div>
+        </section>
+
         <section className="rounded-3xl border border-white/10 bg-white/5 p-8 text-center shadow-lg">
           <p className="text-sm font-semibold uppercase tracking-wide text-white/60">
             Ready to join?
@@ -255,6 +318,38 @@ export default async function LandingPage() {
           <p className="mt-2 text-sm text-white/70">
             Enter the invite code in the registration form to secure your seat ahead of launch.
           </p>
+          <section className="mt-8 rounded-3xl border border-white/10 bg-slate-900 p-8 text-left">
+            <p className="text-sm font-semibold uppercase tracking-wide text-white/60">
+              Frequently Asked Questions
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold text-white">FAQ</h2>
+            <div className="mt-6 space-y-5 text-sm text-white/70">
+              <div>
+                <p className="text-base font-semibold text-white">
+                  How do you verify tutors actually scored an A?
+                </p>
+                <p className="mt-1">
+                  Every tutor uploads an official transcript for manual review before going live, and we
+                  keep monitoring reviews afterward.
+                </p>
+              </div>
+              <div>
+                <p className="text-base font-semibold text-white">Is payment secure?</p>
+                <p className="mt-1">
+                  All checkout flows run through Stripe, so your card data never touches our servers.
+                </p>
+              </div>
+              <div>
+                <p className="text-base font-semibold text-white">
+                  Can I be both a student and a tutor?
+                </p>
+                <p className="mt-1">
+                  Yes. Many users start as students needing help, then apply to tutor the courses they
+                  later ace.
+                </p>
+              </div>
+            </div>
+          </section>
           <Link
             href="/register"
             className="mt-5 inline-flex rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-slate-100"
