@@ -108,6 +108,11 @@ export default async function LandingPage() {
 
   const isLoggedIn = Boolean(session?.user?.id);
   const userName = session?.user?.name ?? "Dashboard";
+  const userRole =
+    typeof session?.user?.role === "string" ? session.user.role : null;
+  const primaryDashboardHref = userRole === "TUTOR" ? "/tutor" : "/dashboard";
+  const primaryDashboardLabel =
+    userRole === "TUTOR" ? "Go to Tutor Console" : "Go to Dashboard";
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
@@ -120,10 +125,10 @@ export default async function LandingPage() {
             {isLoggedIn ? (
               <>
                 <Link
-                  href="/dashboard"
+                  href={primaryDashboardHref}
                   className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-slate-100"
                 >
-                  Go to Dashboard
+                  {primaryDashboardLabel}
                 </Link>
                 <div className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-1">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-semibold">
