@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 
+import AppProviders from "@/components/layout/AppProviders";
 import Footer from "@/components/layout/Footer";
 import SmartNavbar from "@/components/layout/SmartNavbar";
 import "./globals.css";
@@ -31,10 +32,12 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-[var(--color-background)] text-[var(--color-text)] antialiased`}
       >
-        <SmartNavbar />
-        {children}
-        <Footer />
-        <Toaster position="top-center" richColors />
+        <AppProviders>
+          <SmartNavbar />
+          {children}
+          <Footer />
+          <Toaster position="top-center" richColors />
+        </AppProviders>
       </body>
     </html>
   );
