@@ -1,6 +1,7 @@
 'use client';
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 
 type Author = {
@@ -78,12 +79,10 @@ const getInitials = (name?: string | null) => {
     .join("") || "U";
 };
 
-export default function ForumQuestionPage({
-  params,
-}: {
-  params: { id: string };
-}) {
-  const questionId = params.id;
+export default function ForumQuestionPage() {
+  const params = useParams<{ id?: string }>();
+  const questionId =
+    typeof params?.id === "string" ? params.id : Array.isArray(params?.id) ? params?.id[0] : "";
   const [question, setQuestion] = useState<QuestionDetail | null>(null);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [loading, setLoading] = useState(true);
