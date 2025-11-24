@@ -1,186 +1,107 @@
-# AI-Powered P2P Tutoring Platform
+# P2P Tutors
 
-An AI-driven peer-to-peer tutoring platform tailored for universities. Students can match with vetted peer tutors, book live sessions, and share syllabi or study materials through a unified experience powered by Next.js, Prisma, PostgreSQL, and MinIO.
+[![Next.js](https://img.shields.io/badge/Next.js_14-black?logo=next.js)](https://nextjs.org/)
+[![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma)](https://www.prisma.io/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase)](https://supabase.com/)
+[![NextAuth](https://img.shields.io/badge/Auth-NextAuth.js-2C2C2C?logo=nextdotjs)](https://next-auth.js.org/)
+[![Stripe](https://img.shields.io/badge/Payments-Stripe-635BFF?logo=stripe)](https://stripe.com/)
+[![Tailwind](https://img.shields.io/badge/UI-Tailwind_CSS-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 
----
+## Product Overview — The Why
 
-## Contents
-1. [Tech Stack](#tech-stack)
-2. [Repository Layout](#repository-layout)
-3. [Prerequisites](#prerequisites)
-4. [Environment Configuration](#environment-configuration)
-5. [Local Development Workflow](#local-development-workflow)
-6. [Database & Prisma Tips](#database--prisma-tips)
-7. [Object Storage (MinIO)](#object-storage-minio)
-8. [Core Data Model](#core-data-model)
-9. [Available NPM Scripts](#available-npm-scripts)
-10. [Troubleshooting](#troubleshooting)
+P2P Tutors is an AI-guided, syllabus-aware peer tutoring platform for higher education. Students discover verified tutors who already mastered the same course, match via vector search over syllabi, schedule lessons, pay securely, and meet inside built-in video classrooms while staying connected through an interactive community layer.
 
----
+## Key Features
 
-## Tech Stack
+- **AI Matching** — Vector search (pgvector + OpenAI/Gemini embeddings) pairs students with tutors based on the actual course syllabus.
+- **Smart Scheduling** — Availability management, conflict prevention, and automatic ICS invites keep bookings reliable.
+- **Payments** — Stripe Checkout runs the entire billing pipeline, including promo codes, invoices, and webhook processing.
+- **Video Class** — Agora-powered, in-browser classrooms with audio, video, and screen share.
+- **PWA Ready** — Installable experience for mobile and desktop with offline shell support.
+- **Community** — Q&A forum, rich messaging, and tutor inboxes to sustain engagement outside sessions.
 
-| Layer            | Details                                                                 |
-| ---------------- | ----------------------------------------------------------------------- |
-| Frontend         | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4         |
-| Backend runtime  | Next.js server components & API routes                                  |
-| Data layer       | Prisma ORM 6, PostgreSQL 15 (Docker)                                    |
-| Object storage   | MinIO (S3-compatible) for syllabus & attachment uploads                 |
-| Tooling          | ESLint 9, Docker Compose 3.8, npm scripts                               |
+## Environment Variables (.env Setup)
 
----
+Copy `.env` to `.env.local` (or configure via your hosting provider) and provide the following values:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PgBouncer/transaction-pooler connection string used by the running app. |
+| `DIRECT_URL` | Direct Postgres session connection for Prisma migrations or `db push`. |
+| `NEXTAUTH_URL` | Absolute URL for NextAuth callbacks (`http://localhost:3000` in dev). |
+| `NEXTAUTH_SECRET` | Secret used to sign and encrypt NextAuth JWT/session cookies. |
+| `REGISTRATION_INVITE_CODE` | Lightweight gate to block unauthorized registrations. |
+| `OPENAI_API_KEY` | Key for the OpenAI-compatible API used to embed syllabi and run AI helpers. |
+| `OPENAI_BASE_URL` | Base endpoint for the OpenAI-compatible (Gemini) API. |
+| `GEMINI_API_KEY` | Optional direct Gemini key for lesson plan generation fallbacks. |
+| `AI_LESSON_PLAN_MODEL` | Model identifier for automated tutor prep plans. |
+| `RESEND_API_KEY` | Resend API key for transactional onboarding/payment emails. |
+| `NEXT_PUBLIC_BASE_URL` | Public URL used in Stripe redirects and outbound emails. |
+| `STRIPE_PUBLISHABLE_KEY` | Client-side Stripe key for Checkout and Elements. |
+| `STRIPE_SECRET_KEY` | Server-side Stripe key for Checkout Sessions and refunds. |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret to verify inbound Stripe webhooks. |
+| `NEXT_PUBLIC_AGORA_APP_ID` | Agora application ID for live classrooms. |
+| `OSS_ENDPOINT` | MinIO/S3 endpoint for syllabus and transcript uploads. |
+| `OSS_ACCESS_KEY` / `OSS_SECRET_KEY` | Object storage credentials. |
+| `OSS_BUCKET_NAME` | Bucket holding uploaded assets. |
+| `NEXT_PUBLIC_OSS_BUCKET_NAME` | Client-exposed bucket name for previews/uploads. |
+| `OSS_PUBLIC_URL` | Optional CDN/public base URL for serving uploaded files. |
+| `OSS_REGION` | Optional region string for S3-compatible providers. |
+| `OSS_USE_SSL` | `true`/`false` flag toggling HTTPS for object storage calls. |
+| `SEED_ACCESS_TOKEN` | Token required by internal seeding utilities. |
+
+> Keep `.env.local` out of version control. In production, load secrets from your deployment platform (Vercel, Supabase, AWS, etc.).
+
+## Getting Started
+
+1. **Install dependencies**
+   ```bash
+   npm install
+   ```
+2. **Push the schema to the cloud database (cloud-first workflow)**
+   ```bash
+   npx prisma db push
+   ```
+   This command synchronizes Supabase/Postgres using `DIRECT_URL`/`DATABASE_URL` and regenerates the Prisma Client.
+3. **Run the app**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000` and test the end-to-end flow (auth, booking, payment, video, forum). Stripe operates in test mode until you swap in live keys.
+
+## Database Model Overview
+
+The core entities are defined in `prisma/schema.prisma`:
+
+- **University → Course** — Universities own many courses. Each course stores embeddings for AI matching and ties to uploaded syllabi.
+- **User ↔ Course** — Tutors list their teachable courses; students indirectly associate through enrollment and sessions.
+- **Session ← User** — Sessions connect a student and tutor for a specific course, capturing price, Stripe session IDs, reviews, and status.
+- **Question → Course/User** — Community Q&A posts link to the authoring student and the relevant course, powering discovery feeds.
+- **PromoCode** — Discount entities with activation flags and usage caps consumed during Stripe checkout.
+
+This schema is deployed via `npx prisma db push` or migrations, and pgvector-powered search layers on top of the course embeddings.
 
 ## Repository Layout
 
 ```
 app/                  # App Router routes, layouts, API handlers, UI components
-prisma/schema.prisma  # Source of truth for the relational data model
-docker-compose.yml    # PostgreSQL + MinIO services for local development
-docker-data/          # Persistent volumes for the Docker services (gitignored)
-.env                  # Sample environment variables (duplicate into .env.local)
-public/               # Static assets served by Next.js
+prisma/schema.prisma  # Canonical Prisma data model
+lib/                  # Prisma client, OSS utilities, mailers, Agora helpers
+public/               # Static assets, manifest, icons
+scripts/              # Seed and maintenance scripts
+docker-compose.yml    # Optional local Postgres + MinIO stack
 ```
 
----
+## Supporting Stack
 
-## Prerequisites
+- **Next.js 14 App Router** with server components and edge-ready API routes.
+- **Prisma ORM + Supabase Postgres + pgvector** for transactional and semantic data.
+- **NextAuth** for credential login and role-based routing.
+- **Stripe** for checkout, webhooks, and promo-aware billing.
+- **OpenAI/Gemini** for embeddings, semantic search, and AI-generated lesson plans.
+- **Resend** for transactional email delivery.
+- **Agora** for low-latency video classrooms.
+- **Tailwind CSS** and fully responsive UI primitives.
+- **PWA tooling** enabling installation and offline shell.
 
-- **Node.js 20+** (aligns with Next.js 16 requirements)  
-  `node -v`
-- **npm 10+** (ships with Node 20)  
-  `npm -v`
-- **Docker Desktop** (or Docker Engine) with **Docker Compose 2/3** support  
-  `docker --version`, `docker compose version`
-- **OpenSSL** (or similar) if you need to mint local certificates.
-
-> Tip: On macOS/Windows, leave Docker Desktop running so Postgres/MinIO stay available.
-
----
-
-## Environment Configuration
-
-A template `.env` is committed with placeholder values. Duplicate it into `.env.local` (Next.js automatically loads it) and adjust credentials to match your machine:
-
-```bash
-cp .env .env.local
-```
-
-| Variable         | Description                                                    | Example                                                          |
-| ---------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `DATABASE_URL`   | Prisma/PostgreSQL connection string                           | `postgresql://your_db_user:your_db_password@localhost:5432/p2p_tutoring_mvp` |
-| `OSS_ENDPOINT`   | MinIO/S3 endpoint                                              | `http://127.0.0.1:9000`                                          |
-| `OSS_ACCESS_KEY` | MinIO root user                                               | `your_minio_access_key`                                          |
-| `OSS_SECRET_KEY` | MinIO root password                                           | `your_minio_secret_key`                                          |
-| `OSS_BUCKET_NAME`| Bucket for uploads (create it manually the first time)        | `syllabus-uploads`                                               |
-| `OSS_USE_SSL`    | Whether to use HTTPS when calling MinIO                       | `false`                                                          |
-
-Keep secrets out of version control; only `.env.local` should contain real credentials.
-
----
-
-## Local Development Workflow
-
-1. **Install JavaScript dependencies**
-   ```bash
-   npm install
-   ```
-
-2. **Boot local infrastructure**
-   ```bash
-   docker compose up -d   # or: docker-compose up -d
-   ```
-   - PostgreSQL is exposed on `localhost:5432` with credentials defined in `docker-compose.yml`.
-   - MinIO API/Console run on `http://localhost:9000` / `http://localhost:9001`.
-
-3. **Run database migrations**
-   ```bash
-   npx prisma migrate dev
-   ```
-   This command reads `prisma/schema.prisma`, updates the database schema, and regenerates the Prisma Client.
-
-4. **Start the Next.js app**
-   ```bash
-   npm run dev
-   ```
-   Visit `http://localhost:3000`. The server reloads automatically as you edit files under `app/`.
-
-5. **(Optional) Inspect data**
-   ```bash
-   npx prisma studio
-   ```
-   Prisma Studio opens a local GUI for CRUD operations on your Postgres data.
-
-To stop services, run `docker compose down` (use `-v` to wipe volumes) and `Ctrl+C` the Next.js process.
-
----
-
-## Database & Prisma Tips
-
-- **Formatting & validation**
-  ```bash
-  npx prisma format
-  npx prisma validate
-  ```
-- **Creating a new migration**
-  ```bash
-  npx prisma migrate dev --name add-session-feedback
-  ```
-- **Regenerating the client without migrating**
-  ```bash
-  npx prisma generate
-  ```
-- **Resetting the local database**
-  ```bash
-  docker compose down -v  # removes volumes
-  docker compose up -d
-  npx prisma migrate dev
-  ```
-
----
-
-## Object Storage (MinIO)
-
-1. Launch the stack with `docker compose up -d`.
-2. Open the console at [http://localhost:9001](http://localhost:9001) and log in using `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`.
-3. Create the bucket specified by `OSS_BUCKET_NAME` (default `syllabus-uploads`).
-4. Use the API endpoint `OSS_ENDPOINT` for any S3 SDK integrations (MinIO is fully S3 compatible).
-
-For production you would point these variables to a managed S3/OSS provider and rotate credentials via your secrets manager.
-
----
-
-## Core Data Model
-
-Defined in `prisma/schema.prisma` and represented through Prisma Client:
-
-- **University**: Top-level tenant. Holds metadata about partner universities and is the parent of `User` and `Course` records.
-- **User**: Represents both students and tutors. Each user belongs to a `University`, has a `role` (`STUDENT`, `TUTOR`, `ADMIN`), and participates in sessions either as `student` or `tutor`.
-- **Course**: Courses offered within a university. Tutors declare which courses they can teach via the `TutorCourses` relation.
-- **Session**: Booking entity capturing `startTime`, `endTime`, `status` (`PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`), plus relational links to the student and tutor.
-
-These models have been migrated to the local database via `npx prisma migrate dev`, so any teammate pulling the repo only needs to run the migrations to reproduce the schema.
-
----
-
-## Available NPM Scripts
-
-| Script          | Purpose                                  |
-| --------------- | ---------------------------------------- |
-| `npm run dev`   | Run the Next.js development server       |
-| `npm run build` | Production build for deployment          |
-| `npm run start` | Launch the production server             |
-| `npm run lint`  | Execute ESLint with the Next.js config   |
-
----
-
-## Troubleshooting
-
-- **Ports already in use**: Stop other local Postgres/MinIO instances or change the `ports` mapping in `docker-compose.yml`.
-- **`prisma migrate dev` fails**: Ensure Docker is running, the `db` container is healthy (`docker compose ps`), and `DATABASE_URL` matches the credentials in `docker-compose.yml`.
-- **Cannot upload to MinIO**: Confirm the bucket exists and that the access/secret keys match your `.env.local`.
-- **Node version mismatch**: Use `nvm`, `fnm`, or Volta to pin Node 20+ before running `npm install`.
-- **Dirty Docker volumes**: `docker compose down -v` to reset Postgres/MinIO storage, then rerun migrations.
-
----
-
-With Docker services running and the Next.js dev server started, you now have a fully functional local environment that mirrors production architecture. Happy building!
+With this documentation you can provision environment variables, push the schema to the cloud, and run the full P2P Tutors experience end to end.***
