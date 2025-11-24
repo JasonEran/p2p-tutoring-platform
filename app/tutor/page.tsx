@@ -209,6 +209,12 @@ export default function TutorDashboardPage() {
             Open Inbox
           </Link>
           <Link
+            href="/forum"
+            className="rounded-full border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+          >
+            Community Q&A
+          </Link>
+          <Link
             href="/settings"
             className="rounded-full border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-text)] hover:text-[var(--color-primary)]"
           >
