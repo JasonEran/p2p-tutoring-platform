@@ -1,40 +1,20 @@
 import Link from "next/link";
 
 import HeroSearch from "@/components/hero-search";
+import SmartNavbar from "@/components/smart-navbar";
+import WaitlistForm from "@/components/waitlist-form";
 import prisma from "@/lib/prisma";
 
-const DEMO_QUERIES = ["MIT 6.006", "NUS CS1010", "Machine Learning"];
-
-const FEATURE_HIGHLIGHTS = [
-  {
-    title: "Verified Peers",
-    body: "We check every transcript so you only learn from A-grade students.",
-  },
-  {
-    title: "AI Matching",
-    body: "Vector search over syllabi finds tutors who aced your exact course.",
-  },
-  {
-    title: "Seamless Sessions",
-    body: "Booking, payments, and virtual classrooms are baked right in.",
-  },
-];
+const DEMO_QUERIES = ["Linear Algebra", "MIT 6.006", "Python"];
 
 export default async function LandingPage() {
-  const liveTutors = await prisma.user.findMany({
-    where: {
-      role: "TUTOR",
-      isVerified: true,
-    },
+  const featuredTutors = await prisma.user.findMany({
+    where: { role: "TUTOR", isVerified: true },
     orderBy: [
-      {
-        reviewsReceived: {
-          _count: "desc",
-        },
-      },
+      { reviewsReceived: { _count: "desc" } },
       { createdAt: "desc" },
     ],
-    take: 4,
+    take: 3,
     include: {
       university: true,
       _count: { select: { reviewsReceived: true } },
@@ -42,118 +22,79 @@ export default async function LandingPage() {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white via-slate-50 to-slate-100">
+    <div className="min-h-screen bg-slate-950 text-white">
+      <SmartNavbar />
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-6 py-16 md:py-20">
-        <section className="rounded-[40px] border border-white/70 bg-gradient-to-br from-indigo-50 via-white to-slate-50 p-10 shadow-[0_45px_120px_rgba(99,102,241,0.25)]">
-          <div className="grid gap-12 lg:grid-cols-5">
-            <div className="lg:col-span-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.4em] text-indigo-500">
-                On-demand peer learning
+        <section className="rounded-[40px] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-10 shadow-[0_50px_120px_rgba(15,23,42,0.6)]">
+          <div className="grid gap-12 lg:grid-cols-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.4em] text-indigo-400">
+                Live product demo
               </p>
-              <h1 className="mt-4 text-4xl font-semibold leading-tight text-slate-900 md:text-5xl">
-                Find a Tutor Who Aced Exactly Your Course.
+              <h1 className="mt-4 text-4xl font-semibold leading-tight text-white md:text-5xl">
+                Master Your Grades with Verified Peer Tutors.
               </h1>
-              <p className="mt-4 text-lg text-slate-600">
-                Search by course code, concept, or assignment. We’ll show you classmates who already
-                crushed it and can meet this week.
+              <p className="mt-4 text-lg text-slate-300">
+                Try the AI search that matches you with classmates who already aced your exact course.
               </p>
               <HeroSearch demoQueries={DEMO_QUERIES} />
             </div>
-            <div className="rounded-3xl border border-white bg-white/80 p-6 shadow-inner lg:col-span-2">
-              <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-                Why students switch
-              </h3>
-              <ul className="mt-4 space-y-3 text-sm text-slate-600">
-                <li className="rounded-2xl border border-slate-100 p-4">
-                  Professional tutors rarely sat through your lecture. P2P Tutors pairs you with
-                  someone who did.
-                </li>
-                <li className="rounded-2xl border border-slate-100 p-4">
-                  AI-powered search matches syllabus descriptions to real peers.
-                </li>
-                <li className="rounded-2xl border border-slate-100 p-4">
-                  Payment, video, and feedback happen inside one secure flow.
-                </li>
-              </ul>
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-inner">
+              <WaitlistForm variant="card" />
             </div>
           </div>
         </section>
 
-        <section className="rounded-3xl border border-white/70 bg-white p-8 shadow-xl">
+        <section className="rounded-3xl border border-white/10 bg-white/5 p-8 shadow-lg">
           <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-                Live Tutors
+              <p className="text-sm font-semibold uppercase tracking-wide text-white/60">
+                Featured Tutors
               </p>
-              <h2 className="text-3xl font-semibold text-slate-900">
-                Browse peers ready to teach this week
-              </h2>
-              <p className="text-slate-500">
-                Pulled straight from our verified tutor roster — no staged mocks, just who’s live now.
+              <h2 className="text-3xl font-semibold text-white">Real peers you can book soon</h2>
+              <p className="text-sm text-white/70">
+                These profiles come directly from our verified tutor roster — no staged screenshots.
               </p>
             </div>
             <Link
               href="/search"
-              className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:text-slate-900"
+              className="rounded-full border border-white/20 px-5 py-2 text-sm font-semibold text-white transition hover:border-white/50"
             >
-              View full marketplace
+              Browse marketplace
             </Link>
           </header>
-          <div className="mt-8 grid gap-6 md:grid-cols-2">
-            {liveTutors.length === 0 ? (
-              <div className="col-span-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-slate-500">
-                Verified tutors will appear here as soon as they finish onboarding. Try a search to
-                see available courses.
+          <div className="mt-8 grid gap-6 md:grid-cols-3">
+            {featuredTutors.length === 0 ? (
+              <div className="col-span-3 rounded-2xl border border-dashed border-white/20 bg-white/5 p-8 text-center text-white/70">
+                Verified tutors will appear here soon. Search above to see live data.
               </div>
             ) : (
-              liveTutors.map((tutor) => (
+              featuredTutors.map((tutor) => (
                 <Link
                   key={tutor.id}
                   href={`/tutors/${tutor.id}`}
-                  className="flex flex-col gap-4 rounded-2xl border border-slate-100 bg-slate-50/60 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md"
+                  className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:-translate-y-1 hover:border-white/40"
                 >
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 text-lg font-semibold text-indigo-700">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-lg font-semibold text-white">
                       {tutor.name?.split(" ").map((part) => part[0]).join("") ?? "PT"}
                     </div>
                     <div>
-                      <p className="text-lg font-semibold text-slate-900">
-                        {tutor.name ?? "Tutor"}
-                      </p>
-                      <p className="text-sm text-slate-500">
+                      <p className="text-lg font-semibold text-white">{tutor.name ?? "Tutor"}</p>
+                      <p className="text-sm text-white/60">
                         {tutor.university?.name ?? "University"}
                       </p>
                     </div>
                   </div>
-                  <p className="text-sm text-slate-600">
-                    {tutor.bio?.slice(0, 120) ?? "Verified peer tutor."}
+                  <p className="text-sm text-white/70">
+                    {tutor.bio?.slice(0, 140) ?? "Verified peer tutor on standby."}
                   </p>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-white/50">
                     ⭐ {tutor._count.reviewsReceived} reviews
-                  </div>
+                  </p>
                 </Link>
               ))
             )}
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-white/70 bg-white p-8 shadow-sm">
-          <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-            Trust & Technology
-          </p>
-          <h2 className="mt-2 text-3xl font-semibold text-slate-900">
-            Built for verified, AI-guided learning
-          </h2>
-          <div className="mt-6 grid gap-5 md:grid-cols-3">
-            {FEATURE_HIGHLIGHTS.map((feature) => (
-              <div
-                key={feature.title}
-                className="rounded-2xl border border-slate-100 bg-slate-50/60 p-5"
-              >
-                <p className="text-base font-semibold text-slate-900">{feature.title}</p>
-                <p className="mt-2 text-sm text-slate-600">{feature.body}</p>
-              </div>
-            ))}
           </div>
         </section>
       </main>
