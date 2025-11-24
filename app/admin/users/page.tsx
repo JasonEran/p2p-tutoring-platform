@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 type University = {
   id: string;
@@ -24,12 +25,30 @@ type User = {
   university?: University | null;
 };
 
+type UsersResponse = {
+  data: User[];
+  meta: {
+    total: number;
+    page: number;
+    totalPages: number;
+    limit: number;
+  };
+};
 const ROLE_OPTIONS = ["STUDENT", "TUTOR"] as const;
 
 export default function UsersPage() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [universities, setUniversities] = useState<University[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [meta, setMeta] = useState<UsersResponse["meta"]>({
+    total: 0,
+    page: 1,
+    totalPages: 1,
+    limit: 10,
+  });
+  const [inputValue, setInputValue] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<(typeof ROLE_OPTIONS)[number]>("STUDENT");
@@ -59,65 +78,109 @@ export default function UsersPage() {
   };
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchUniversities = async () => {
       try {
-        const [universitiesRes, usersRes] = await Promise.all([
-          fetch("/api/university"),
-          fetch("/api/users"),
-        ]);
-
-        if (universitiesRes.ok) {
-          const uniData = await universitiesRes.json();
-          setUniversities(uniData);
-          if (uniData?.length && !universityId) {
-            setUniversityId(uniData[0].id);
-          }
-        } else {
-          console.error("Failed to load universities");
+        const response = await fetch("/api/university");
+        if (!response.ok) {
+          throw new Error("Failed to load universities");
         }
-
-        if (usersRes.ok) {
-          const userData = await usersRes.json();
-          setUsers(userData);
-        } else {
-          console.error("Failed to load users");
+        const data = await response.json();
+        setUniversities(data);
+        if (data?.length && !universityId) {
+          setUniversityId(data[0].id);
         }
       } catch (error) {
-        console.error("Failed to fetch initial data", error);
+        console.error(error);
       }
     };
 
-    fetchData();
+    fetchUniversities();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const refreshUsers = async () => {
-    try {
-      const res = await fetch("/api/users");
-      if (res.ok) {
-        const data = await res.json();
-        setUsers(data);
-      } else {
-        console.error("Failed to refresh users list");
-      }
-    } catch (error) {
-      console.error("Failed to refresh users", error);
-    }
-  };
+  const pageFromParams = useMemo(() => {
+    const pageParam = Number(searchParams.get("page"));
+    return Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+  }, [searchParams]);
 
-  const USERS_PER_PAGE = 10;
-  const totalPages = Math.max(1, Math.ceil(users.length / USERS_PER_PAGE));
+  const queryFromParams = useMemo(() => {
+    return searchParams.get("query") ?? "";
+  }, [searchParams]);
 
   useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
-    }
-  }, [totalPages, currentPage]);
+    setInputValue(queryFromParams);
+  }, [queryFromParams]);
 
-  const paginatedUsers = useMemo(() => {
-    const start = (currentPage - 1) * USERS_PER_PAGE;
-    return users.slice(start, start + USERS_PER_PAGE);
-  }, [users, currentPage]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const fetchUsers = async () => {
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(pageFromParams));
+        params.set("limit", "10");
+        if (queryFromParams.trim()) {
+          params.set("query", queryFromParams.trim());
+        }
+        const response = await fetch(`/api/users?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(
+            typeof body?.error === "string" ? body.error : "Failed to load users.",
+          );
+        }
+        const formatted = body as UsersResponse;
+        setUsers(formatted.data ?? []);
+        setMeta(formatted.meta ?? { total: 0, page: 1, totalPages: 1, limit: 10 });
+      } catch (error) {
+        if ((error as DOMException)?.name === "AbortError") {
+          return;
+        }
+        console.error(error);
+        setUsers([]);
+        setMeta({ total: 0, page: 1, totalPages: 1, limit: 10 });
+      }
+    };
+
+    fetchUsers();
+
+    return () => {
+      controller.abort();
+    };
+  }, [pageFromParams, queryFromParams]);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (!inputValue.trim()) {
+        params.delete("query");
+      } else {
+        params.set("query", inputValue.trim());
+      }
+      params.set("page", "1");
+      router.push(`${pathname}?${params.toString()}`, { scroll: false });
+    }, 300);
+
+    return () => clearTimeout(handler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inputValue]);
+
+  const refreshUsers = async () => {
+    const params = new URLSearchParams();
+    params.set("page", "1");
+    if (queryFromParams.trim()) {
+      params.set("query", queryFromParams.trim());
+    }
+    const response = await fetch(`/api/users?${params.toString()}`);
+    if (!response.ok) {
+      console.error("Failed to refresh users list");
+      return;
+    }
+    const data = (await response.json()) as UsersResponse;
+    setUsers(data.data ?? []);
+    setMeta(data.meta ?? meta);
+  };
 
   const handleEditClick = (user: User) => {
     setEditingId(user.id);
@@ -287,26 +350,45 @@ export default function UsersPage() {
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold">Existing Users</h2>
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <button
-              type="button"
-              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-              disabled={currentPage === 1}
-              className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Prev
-            </button>
-            <span>
-              Page {currentPage} / {totalPages}
-            </span>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
-              disabled={currentPage === totalPages}
-              className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Next
-            </button>
+          <div className="flex flex-1 flex-wrap items-center gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <input
+                type="search"
+                placeholder="Search by name or email..."
+                value={inputValue}
+                onChange={(event) => setInputValue(event.target.value)}
+                className="w-full rounded-full border border-gray-200 px-4 py-2 text-sm text-gray-700 placeholder:text-gray-400 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
+            <div className="flex items-center gap-2 text-sm text-gray-600">
+              <button
+                type="button"
+                onClick={() => {
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.set("page", String(Math.max(1, meta.page - 1)));
+                  router.push(`${pathname}?${params.toString()}`, { scroll: false });
+                }}
+                disabled={meta.page <= 1}
+                className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Prev
+              </button>
+              <span>
+                Page {meta.page} / {meta.totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.set("page", String(Math.min(meta.totalPages, meta.page + 1)));
+                  router.push(`${pathname}?${params.toString()}`, { scroll: false });
+                }}
+                disabled={meta.page >= meta.totalPages}
+                className="rounded border border-gray-300 px-3 py-1 text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Next
+              </button>
+            </div>
           </div>
         </div>
         {users.length === 0 ? (
@@ -325,7 +407,7 @@ export default function UsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {paginatedUsers.map((user) => (
+                {users.map((user) => (
                   <tr key={user.id} className="hover:bg-gray-50">
                     <td className="border-b px-4 py-2">
                       {editingId === user.id ? (

@@ -8,12 +8,62 @@ const ALLOWED_ROLES: UserRole[] = ["STUDENT", "TUTOR"];
 
 export async function GET(request: Request) {
   try {
-    const users = await prisma.user.findMany({
-      include: { university: true },
-      orderBy: { createdAt: "desc" },
-    });
+    const { searchParams } = new URL(request.url);
+    const pageParam = Number(searchParams.get("page"));
+    const limitParam = Number(searchParams.get("limit"));
+    const queryParam = searchParams.get("query") ?? "";
 
-    return NextResponse.json(users, { status: 200 });
+    const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+    const limit =
+      Number.isFinite(limitParam) && limitParam > 0 && limitParam <= 100
+        ? limitParam
+        : 10;
+
+    const where =
+      queryParam.trim() === ""
+        ? undefined
+        : {
+            OR: [
+              {
+                name: {
+                  contains: queryParam.trim(),
+                  mode: "insensitive",
+                },
+              },
+              {
+                email: {
+                  contains: queryParam.trim(),
+                  mode: "insensitive",
+                },
+              },
+            ],
+          };
+
+    const [total, users] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        include: { university: true },
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
+
+    return NextResponse.json(
+      {
+        data: users,
+        meta: {
+          total,
+          page,
+          totalPages,
+          limit,
+        },
+      },
+      { status: 200 },
+    );
   } catch (error) {
     console.error("Failed to fetch users", error);
     return NextResponse.json(
