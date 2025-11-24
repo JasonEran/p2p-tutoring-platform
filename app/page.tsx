@@ -1,261 +1,513 @@
+'use client';
+
 import Link from "next/link";
+import { FormEvent, useState } from "react";
+import { toast } from "sonner";
 
-import prisma from "@/lib/prisma";
+type WaitlistPayload = {
+  email: string;
+  university: string;
+  role: string;
+  course?: string;
+  phone?: string;
+};
 
-const TRUSTED_UNIS = ["MIT", "NUS", "Stanford"];
-
-const HOW_IT_WORKS = [
+const FUTURE_TUTORS = [
   {
-    title: "Search",
-    description: "Tell our AI what you need help with.",
+    name: "Alex Chen",
+    university: "MIT",
+    course: "18.02 Multivariable Calculus",
+    grade: "A+",
   },
   {
-    title: "Book",
-    description: "Schedule a session with a verified peer.",
+    name: "Sarah Lim",
+    university: "NUS",
+    course: "CS2103 Software Engineering",
+    grade: "A+",
   },
   {
-    title: "Learn",
-    description: "Meet in our virtual classroom and ace your exam.",
+    name: "David Park",
+    university: "Stanford",
+    course: "EE263 Intro to Linear Systems",
+    grade: "A+",
   },
 ];
 
-export default async function LandingPage() {
-  const featuredTutors = await prisma.user.findMany({
-    where: {
-      role: "TUTOR",
-      isVerified: true,
-    },
-    take: 3,
-    orderBy: {
-      reviewsReceived: {
-        _count: "desc",
-      },
-    },
-    include: {
-      university: true,
-      _count: {
-        select: { reviewsReceived: true },
-      },
-    },
+export default function LandingPage() {
+  const [isModalOpen, setModalOpen] = useState(false);
+  const [modalState, setModalState] = useState<WaitlistPayload>({
+    email: "",
+    university: "",
+    role: "STUDENT",
+    course: "",
+    phone: "",
   });
+  const [modalSubmitting, setModalSubmitting] = useState(false);
+
+  const [inlineState, setInlineState] = useState({
+    email: "",
+    university: "",
+    role: "STUDENT",
+  });
+  const [inlineSubmitting, setInlineSubmitting] = useState(false);
+
+  const submitWaitlist = async (
+    payload: WaitlistPayload,
+    reset: () => void,
+    done: () => void,
+  ) => {
+    try {
+      const response = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to save your spot.",
+        );
+      }
+
+      toast.success("You're officially on the list!");
+      reset();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Something went wrong.");
+    } finally {
+      done();
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white via-slate-50 to-slate-100 text-slate-900">
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-6 py-16 lg:py-20">
-        <HeroSection />
-
-        <section className="rounded-3xl border border-white/70 bg-white/80 p-8 shadow-[0_20px_60px_rgba(15,23,42,0.08)] backdrop-blur">
-          <header className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+    <div className="min-h-screen bg-slate-950 text-white">
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-16 px-6 py-16 md:py-20">
+        <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900 to-slate-800 p-10 shadow-[0_60px_120px_rgba(15,23,42,0.35)]">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-slate-300">
+            <span className="rounded-full bg-white/10 px-3 py-1 text-[11px]">
+              🚀 Launching at MIT, NUS & Stanford
+            </span>
+          </div>
+          <div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-indigo-500">
-                Verified Experts
+              <h1 className="text-4xl font-semibold leading-tight text-white md:text-5xl">
+                Master Your Grades with Verified Peer Tutors
+              </h1>
+              <p className="mt-4 text-lg text-slate-300">
+                AI-matched tutors from your university who aced the exact same course.
               </p>
-              <h2 className="mt-2 text-3xl font-semibold text-slate-900">
-                Meet Our Top Tutors
-              </h2>
-              <p className="mt-2 text-slate-500">
-                These peer tutors earned straight As and passed our transcript verification.
-              </p>
-            </div>
-            <Link
-              href="/search"
-              className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:text-slate-900"
-            >
-              Browse All Tutors
-            </Link>
-          </header>
-
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {featuredTutors.length === 0 ? (
-              <div className="col-span-3 rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-slate-500">
-                Verified tutors will appear here once they join the platform.
-              </div>
-            ) : (
-              featuredTutors.map((tutor) => (
-                <Link
-                  key={tutor.id}
-                  href={`/tutors/${tutor.id}`}
-                  className="group flex flex-col rounded-2xl border border-transparent bg-white/90 p-6 shadow-sm transition hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg"
+              <div className="mt-8 flex flex-wrap gap-4">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="rounded-full bg-white px-8 py-3 text-base font-semibold text-slate-900 shadow-lg shadow-white/20 transition hover:bg-slate-100"
                 >
-                  <div className="mb-4 flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-50 text-lg font-semibold text-indigo-600">
-                      {tutor.name?.split(" ").map((part) => part[0]).join("") ?? "TU"}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-base font-semibold text-slate-900">
-                          {tutor.name ?? "Verified Tutor"}
-                        </p>
-                        <span className="flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-sky-600">
-                          <span className="h-2 w-2 rounded-full bg-sky-500" />
-                          Verified
-                        </span>
-                      </div>
-                      <p className="text-sm text-slate-500">
-                        {tutor.university?.name ?? "University"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-sm text-slate-600">
-                    ⭐ 5.0 ({tutor._count.reviewsReceived} reviews)
-                  </p>
+                  Join Early Access
+                </button>
+                <Link
+                  href="#waitlist"
+                  className="rounded-full border border-white/30 px-8 py-3 text-base font-semibold text-white transition hover:border-white/60"
+                >
+                  Learn More
                 </Link>
-              ))
-            )}
+              </div>
+            </div>
+            <CalloutCard />
           </div>
         </section>
 
-        <section className="rounded-3xl border border-white/70 bg-white p-8 shadow-sm">
-          <h2 className="text-2xl font-semibold text-slate-900">How It Works</h2>
-          <p className="mt-2 text-slate-500">
-            We guide every student through a simple, high-trust tutoring journey.
-          </p>
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {HOW_IT_WORKS.map((step, index) => (
-              <div
-                key={step.title}
-                className="rounded-2xl border border-slate-100 bg-slate-50/50 p-6"
+        <ProblemSection />
+
+        <section className="space-y-6">
+          <header className="flex flex-col gap-3">
+            <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+              Future Tutors
+            </p>
+            <h2 className="text-3xl font-semibold text-white">
+              Three peers you&apos;ll be able to book first
+            </h2>
+            <p className="text-slate-400">
+              Verified transcripts. Perfect grades. Ready to jump on a call the moment we launch.
+            </p>
+          </header>
+          <div className="grid gap-6 md:grid-cols-3">
+            {FUTURE_TUTORS.map((tutor) => (
+              <article
+                key={tutor.name}
+                className="rounded-2xl border border-white/10 bg-gradient-to-b from-slate-800 to-slate-900 p-5"
               >
-                <div className="text-sm font-semibold text-indigo-500">
-                  Step {index + 1}
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-lg font-semibold text-white">
+                    {tutor.name
+                      .split(" ")
+                      .map((part) => part[0])
+                      .join("")}
+                  </div>
+                  <div>
+                    <p className="text-base font-semibold text-white">{tutor.name}</p>
+                    <p className="text-sm text-slate-400">{tutor.university}</p>
+                  </div>
                 </div>
-                <h3 className="mt-2 text-xl font-semibold text-slate-900">
-                  {step.title}
-                </h3>
-                <p className="mt-2 text-sm text-slate-600">{step.description}</p>
-              </div>
+                <div className="mt-4 space-y-1 text-sm text-slate-300">
+                  <p>{tutor.course}</p>
+                  <p className="font-semibold text-white">Grade: {tutor.grade}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="mt-4 w-full rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/50"
+                >
+                  Be the First to Book
+                </button>
+              </article>
             ))}
           </div>
         </section>
 
-        <section className="rounded-3xl border border-white/70 bg-indigo-950 text-white">
-          <div className="grid gap-8 p-8 lg:grid-cols-2">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-widest text-indigo-300">
-                Trust & Safety
-              </p>
-              <h2 className="mt-4 text-3xl font-semibold">
-                Verified Students. Real A-grade results.
-              </h2>
-              <p className="mt-4 text-indigo-100">
-                We verify every tutor&apos;s transcript before they go live. Only students who scored
-                an A (or equivalent) in the course they teach are allowed on the platform.
-              </p>
-              <p className="mt-2 text-indigo-100">
-                Pair that with ongoing quality reviews and session recordings, and you get a learning
-                experience that investors and university administrators trust.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-indigo-800 bg-indigo-900/60 p-6">
-              <div className="flex items-center gap-3 text-sm font-semibold text-indigo-200">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-800 text-lg">
-                  🔒
-                </span>
-                Multi-step verification
-              </div>
-              <ul className="mt-4 space-y-3 text-sm text-indigo-100">
-                <li>• Transcript upload & human review</li>
-                <li>• University email confirmation</li>
-                <li>• Ongoing quality checks after every session</li>
-              </ul>
-            </div>
-          </div>
-        </section>
+        <FounderStory />
 
-        <section className="rounded-3xl border border-transparent bg-slate-900 p-10 text-white shadow-lg shadow-slate-900/10">
-          <div className="flex flex-col items-center gap-6 text-center">
-            <h2 className="text-3xl font-semibold">Ready to Start?</h2>
-            <p className="max-w-2xl text-slate-200">
-              Whether you want to book your first session or join as a tutor, P2P Tutors gives you
-              the trusted launchpad to level up your academic journey.
-            </p>
-            <Link
-              href="/register"
-              className="rounded-full bg-white px-6 py-3 text-base font-semibold text-slate-900 transition hover:bg-slate-100"
-            >
-              Get Started
-            </Link>
-          </div>
-        </section>
+        <ScarcitySection
+          state={inlineState}
+          setState={setInlineState}
+          submitting={inlineSubmitting}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setInlineSubmitting(true);
+            submitWaitlist(
+              inlineState,
+              () =>
+                setInlineState({
+                  email: "",
+                  university: "",
+                  role: "STUDENT",
+                }),
+              () => setInlineSubmitting(false),
+            );
+          }}
+        />
       </main>
+
+      {isModalOpen ? (
+        <WaitlistModal
+          onClose={() => setModalOpen(false)}
+          state={modalState}
+          setState={setModalState}
+          submitting={modalSubmitting}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setModalSubmitting(true);
+            submitWaitlist(
+              modalState,
+              () =>
+                setModalState({
+                  email: "",
+                  university: "",
+                  role: "STUDENT",
+                  course: "",
+                  phone: "",
+                }),
+              () => setModalSubmitting(false),
+            );
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-function HeroSection() {
+function CalloutCard() {
   return (
-    <section className="rounded-[40px] border border-white/70 bg-gradient-to-br from-indigo-50 via-white to-slate-50 p-10 shadow-[0_45px_100px_rgba(105,112,255,0.15)]">
-      <div className="grid gap-10 lg:grid-cols-2">
+    <div className="rounded-2xl border border-white/10 bg-white/10 p-6 text-sm text-slate-200">
+      <h3 className="text-base font-semibold text-white">Why we built this</h3>
+      <p className="mt-3 text-slate-300">
+        Traditional tutoring is expensive and disconnected from your syllabus. Our waitlist gives you
+        first access to AI-matched peers who sat beside you in lecture halls and can meet on your schedule.
+      </p>
+      <div className="mt-4 rounded-xl bg-white/10 p-4 text-xs uppercase tracking-wider text-slate-300">
+        <p>
+          Request early access → Match with peer tutors → Learn inside our virtual classroom →
+          Collect A-grade results
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ProblemSection() {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-slate-900 p-8 shadow-2xl shadow-black/40">
+      <div className="grid gap-10 md:grid-cols-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-indigo-500">
-            Peer-to-peer excellence
+          <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+            The Problem
           </p>
-          <h1 className="mt-4 text-4xl font-semibold leading-tight text-slate-900 lg:text-5xl">
-            Master Your Grades with Verified Peer Tutors.
-          </h1>
-          <p className="mt-4 text-lg text-slate-600">
-            AI-matched tutors from your university who aced the exact same course.
-          </p>
-
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link
-              href="/search"
-              className="rounded-full bg-indigo-600 px-8 py-3 text-lg font-semibold text-white shadow-xl shadow-indigo-200 transition hover:bg-indigo-500"
-            >
-              Find a Tutor Now
-            </Link>
-            <Link
-              href="/register"
-              className="rounded-full border border-slate-200 px-8 py-3 text-lg font-semibold text-slate-700 transition hover:border-slate-300 hover:text-slate-900"
-            >
-              Become a Tutor
-            </Link>
-          </div>
-
-          <div className="mt-10">
-            <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-              Trusted by students from
-            </p>
-            <div className="mt-3 flex items-center gap-6 text-base font-semibold text-slate-500">
-              {TRUSTED_UNIS.map((uni) => (
-                <span
-                  key={uni}
-                  className="rounded-full border border-slate-200 px-4 py-1 text-sm text-slate-600"
-                >
-                  {uni}
-                </span>
-              ))}
-            </div>
+          <h2 className="mt-3 text-3xl font-semibold text-white">Current tutoring sucks</h2>
+          <div className="mt-6 space-y-4 text-sm text-slate-300">
+            <p>❌ Professional tutors don&apos;t know your syllabus.</p>
+            <p>❌ Marketplace tutors ghost right before finals.</p>
+            <p>❌ Payment and scheduling is chaotic.</p>
           </div>
         </div>
-
-        <div className="rounded-3xl border border-white bg-white/80 p-6 shadow-inner">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-            Why students switch to P2P Tutors
-          </h3>
-          <ul className="mt-6 space-y-4 text-slate-700">
-            <li className="rounded-2xl border border-slate-200 p-4">
-              <p className="text-base font-semibold text-slate-900">Course-matched results</p>
-              <p className="mt-1 text-sm text-slate-600">
-                We use pgvector + AI to match you with peers who already excelled in the exact same syllabus.
-              </p>
-            </li>
-            <li className="rounded-2xl border border-slate-200 p-4">
-              <p className="text-base font-semibold text-slate-900">Schedule in minutes</p>
-              <p className="mt-1 text-sm text-slate-600">
-                Integrated bookings, Stripe payments, and automatic calendar invites keep things simple.
-              </p>
-            </li>
-            <li className="rounded-2xl border border-slate-200 p-4">
-              <p className="text-base font-semibold text-slate-900">Built for trust</p>
-              <p className="mt-1 text-sm text-slate-600">
-                Verified transcripts, reviews, and AI lesson plans ensure every session feels premium.
-              </p>
-            </li>
-          </ul>
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+            What we&apos;re building
+          </p>
+          <h2 className="mt-3 text-3xl font-semibold text-white">P2P Tutors fixes this</h2>
+          <div className="mt-6 space-y-4 text-sm text-slate-300">
+            <p>✅ Peers who sat in your lecture.</p>
+            <p>✅ Verified transcripts and automated reviews.</p>
+            <p>✅ Stripe-powered payments and scheduling built in.</p>
+          </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function FounderStory() {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900 to-slate-800 p-8 text-slate-200">
+      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+        Why I Built This
+      </p>
+      <blockquote className="mt-4 text-lg text-white">
+        “I failed my first CS midterm because I couldn’t find anyone who actually took the same class.
+        So I built P2P Tutors to make sure nobody else has to learn the hard way.”
+      </blockquote>
+      <p className="mt-3 text-sm text-slate-400">— Founder, P2P Tutors</p>
+    </section>
+  );
+}
+
+function ScarcitySection({
+  state,
+  setState,
+  submitting,
+  onSubmit,
+}: {
+  state: { email: string; university: string; role: string };
+  setState: (
+    value:
+      | { email: string; university: string; role: string }
+      | ((prev: {
+          email: string;
+          university: string;
+          role: string;
+        }) => { email: string; university: string; role: string }),
+  ) => void;
+  submitting: boolean;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <section
+      id="waitlist"
+      className="rounded-3xl border border-white/10 bg-slate-900 p-8 shadow-inner shadow-black/20"
+    >
+      <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+        Scarcity CTA
+      </p>
+      <h2 className="mt-2 text-3xl font-semibold text-white">Be Among the First 100 Users</h2>
+      <p className="mt-2 text-slate-400">
+        We’re opening common slots at MIT, NUS, and Stanford. Claim your spot before we hit capacity.
+      </p>
+      <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
+        MIT: 23/100 | NUS: 17/100 | Stanford: 11/100
+      </div>
+      <form className="mt-6 grid gap-4 md:grid-cols-4" onSubmit={onSubmit}>
+        <input
+          type="email"
+          placeholder="Email"
+          required
+          value={state.email}
+          onChange={(event) =>
+            setState((prev) => ({
+              ...prev,
+              email: event.target.value,
+            }))
+          }
+          className="rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-white/40 focus:outline-none"
+        />
+        <input
+          type="text"
+          placeholder="University"
+          required
+          value={state.university}
+          onChange={(event) =>
+            setState((prev) => ({
+              ...prev,
+              university: event.target.value,
+            }))
+          }
+          className="rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 focus:border-white/40 focus:outline-none"
+        />
+        <select
+          value={state.role}
+          onChange={(event) =>
+            setState((prev) => ({
+              ...prev,
+              role: event.target.value,
+            }))
+          }
+          className="rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white focus:border-white/40 focus:outline-none"
+        >
+          <option className="text-slate-900" value="STUDENT">
+            Student
+          </option>
+          <option className="text-slate-900" value="TUTOR">
+            Tutor
+          </option>
+        </select>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-100 disabled:cursor-wait disabled:bg-white/70"
+        >
+          {submitting ? "Saving..." : "Claim My Spot"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+function WaitlistModal({
+  onClose,
+  state,
+  setState,
+  submitting,
+  onSubmit,
+}: {
+  onClose: () => void;
+  state: {
+    email: string;
+    university: string;
+    role: string;
+    course?: string;
+    phone?: string;
+  };
+  setState: (
+    value:
+      | {
+          email: string;
+          university: string;
+          role: string;
+          course?: string;
+          phone?: string;
+        }
+      | ((
+          prev: {
+            email: string;
+            university: string;
+            role: string;
+            course?: string;
+            phone?: string;
+          },
+        ) => {
+          email: string;
+          university: string;
+          role: string;
+          course?: string;
+          phone?: string;
+        }),
+  ) => void;
+  submitting: boolean;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 px-4 py-10">
+      <div className="relative w-full max-w-lg rounded-3xl border border-white/15 bg-slate-900 p-8 shadow-2xl shadow-black/40">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-4 top-4 text-sm text-slate-400 transition hover:text-white"
+        >
+          Close ✕
+        </button>
+        <p className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          Waitlist
+        </p>
+        <h2 className="mt-3 text-2xl font-semibold text-white">Join Early Access</h2>
+        <p className="mt-2 text-sm text-slate-400">
+          Be the first to book Alex, Sarah, David, and dozens of verified peers when we launch.
+        </p>
+        <form className="mt-6 space-y-4" onSubmit={onSubmit}>
+          <input
+            type="email"
+            placeholder="Email"
+            required
+            value={state.email}
+            onChange={(event) =>
+              setState((prev) => ({
+                ...prev,
+                email: event.target.value,
+              }))
+            }
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
+          />
+          <input
+            type="text"
+            placeholder="University"
+            required
+            value={state.university}
+            onChange={(event) =>
+              setState((prev) => ({
+                ...prev,
+                university: event.target.value,
+              }))
+            }
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
+          />
+          <select
+            value={state.role}
+            onChange={(event) =>
+              setState((prev) => ({
+                ...prev,
+                role: event.target.value,
+              }))
+            }
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white focus:border-white/40 focus:outline-none"
+          >
+            <option className="text-slate-900" value="STUDENT">
+              Student
+            </option>
+            <option className="text-slate-900" value="TUTOR">
+              Tutor
+            </option>
+          </select>
+          <input
+            type="text"
+            placeholder="Course of interest"
+            value={state.course}
+            onChange={(event) =>
+              setState((prev) => ({
+                ...prev,
+                course: event.target.value,
+              }))
+            }
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
+          />
+          <input
+            type="tel"
+            placeholder="Phone (optional)"
+            value={state.phone}
+            onChange={(event) =>
+              setState((prev) => ({
+                ...prev,
+                phone: event.target.value,
+              }))
+            }
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full rounded-2xl bg-white py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-100 disabled:cursor-wait disabled:bg-white/70"
+          >
+            {submitting ? "Submitting..." : "Save My Spot"}
+          </button>
+        </form>
+      </div>
+    </div>
   );
 }
