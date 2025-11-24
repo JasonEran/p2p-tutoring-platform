@@ -1,7 +1,8 @@
 'use client';
 
 import Link from "next/link";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 
 type SearchResult = {
   id: string;
@@ -18,19 +19,21 @@ type SearchResult = {
 };
 
 export default function StudentSearchPage() {
+  const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const autoQueryRef = useRef<string | null>(null);
 
-  const handleSearch = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!query.trim()) {
+  const performSearch = async (searchValue: string) => {
+    const trimmed = searchValue.trim();
+    if (!trimmed) {
       setError("Please describe what you need help with.");
       return;
     }
-
+    setHasSearched(true);
     setLoading(true);
     setError(null);
 
@@ -38,7 +41,7 @@ export default function StudentSearchPage() {
       const response = await fetch("/api/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ query: trimmed }),
       });
 
       if (!response.ok) {
@@ -52,13 +55,26 @@ export default function StudentSearchPage() {
 
       const data = (await response.json()) as { results?: SearchResult[] };
       setResults(data.results ?? []);
-      setHasSearched(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unexpected error.");
     } finally {
       setLoading(false);
     }
   };
+
+  const handleSearch = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    performSearch(query);
+  };
+
+  useEffect(() => {
+    const initial = searchParams.get("q") ?? "";
+    if (initial && initial !== autoQueryRef.current) {
+      autoQueryRef.current = initial;
+      setQuery(initial);
+      performSearch(initial);
+    }
+  }, [searchParams]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-[#f7f8fb] px-6 py-16 text-gray-900">

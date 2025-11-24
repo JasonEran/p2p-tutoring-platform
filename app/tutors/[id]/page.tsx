@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
 
 type TutorProfile = {
   id: string;
@@ -35,6 +36,7 @@ type TutorProfile = {
 export default function TutorProfilePage() {
   const params = useParams();
   const router = useRouter();
+  const { data: session } = useSession();
   const tutorId = typeof params?.id === "string" ? params.id : "";
   const [profile, setProfile] = useState<TutorProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -101,6 +103,18 @@ export default function TutorProfilePage() {
       day: "numeric",
       year: "numeric",
     });
+  };
+
+  const isLoggedIn = Boolean(session?.user?.id);
+  const getBookHref = (id: string) => `/book?tutorId=${id}`;
+
+  const handleBookClick = (id: string) => {
+    const bookHref = getBookHref(id);
+    if (isLoggedIn) {
+      router.push(bookHref);
+    } else {
+      router.push(`/register?callbackUrl=${encodeURIComponent(bookHref)}`);
+    }
   };
 
   if (loading) {
@@ -170,12 +184,13 @@ export default function TutorProfilePage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link
-                href={`/book?tutorId=${profile.id}`}
+              <button
+                type="button"
+                onClick={() => handleBookClick(profile.id)}
                 className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow hover:bg-[#111827]"
               >
                 Book a Session
-              </Link>
+              </button>
               <Link
                 href={`/inbox?newConversationWith=${profile.id}`}
                 className="rounded-full border border-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10"
@@ -201,12 +216,13 @@ export default function TutorProfilePage() {
         <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-semibold text-gray-900">Courses</h2>
-            <Link
-              href={`/book?tutorId=${profile.id}`}
+            <button
+              type="button"
+              onClick={() => handleBookClick(profile.id)}
               className="text-sm font-semibold text-[var(--color-primary)] hover:underline"
             >
               Reserve a session →
-            </Link>
+            </button>
           </div>
           {profile.teachableCourses.length === 0 ? (
             <p className="mt-4 text-sm text-gray-500">
@@ -280,12 +296,13 @@ export default function TutorProfilePage() {
         </section>
 
         <div className="sticky bottom-6 ml-auto flex flex-wrap gap-3">
-          <Link
-            href={`/book?tutorId=${profile.id}`}
+          <button
+            type="button"
+            onClick={() => handleBookClick(profile.id)}
             className="rounded-full bg-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#111827]"
           >
             Book a Session
-          </Link>
+          </button>
           <Link
             href={`/inbox?newConversationWith=${profile.id}`}
             className="rounded-full border border-[var(--color-primary)] px-6 py-3 text-sm font-semibold text-[var(--color-primary)] hover:bg-[var(--color-primary)]/10"
