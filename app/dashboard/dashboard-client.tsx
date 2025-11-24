@@ -2,13 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Session = {
   id: string;
@@ -17,37 +11,10 @@ type Session = {
   startTime: string;
   endTime: string;
   status: string;
-  isPaid?: boolean;
-  price?: string | number | null;
-  review?:
-    | {
-        id: string;
-        rating: number;
-        comment?: string | null;
-      }
-    | null;
-  course?: {
-    id: string;
-    title: string;
-    code: string;
-  } | null;
-  tutor?: {
-    id: string;
-    name: string | null;
-    email?: string | null;
-  } | null;
-  student?: {
-    id: string;
-    name: string | null;
-    email?: string | null;
-  } | null;
-};
-
-type PromoFormState = {
-  code: string;
-  percent?: number;
-  status?: "idle" | "loading" | "applied" | "error";
-  message?: string;
+  course?: { id: string; title: string; code: string } | null;
+  tutor?: { id: string; name: string | null; email?: string | null } | null;
+  student?: { id: string; name: string | null; email?: string | null } | null;
+  review?: { id: string; rating: number; comment?: string | null } | null;
 };
 
 const STATUS_STYLES: Record<
@@ -66,20 +33,16 @@ export default function DashboardClient() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [userId, setUserId] = useState("");
+  const [userRole, setUserRole] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [promoStates, setPromoStates] = useState<
-    Record<string, PromoFormState>
-  >({});
   const [activeTab, setActiveTab] = useState<"learning" | "teaching">(
     "learning",
   );
 
   useEffect(() => {
-    const fetchAuthSession = async () => {
+    const fetchAuth = async () => {
       try {
         const response = await fetch("/api/auth/session");
         if (!response.ok) {
@@ -87,35 +50,27 @@ export default function DashboardClient() {
           setUserId("");
           return;
         }
-
         const data = await response.json().catch(() => null);
-        const id =
-          typeof data?.user?.id === "string" ? (data.user.id as string) : "";
-        const role =
-          typeof data?.user?.role === "string"
-            ? (data.user.role as string)
-            : null;
-
+        const id = typeof data?.user?.id === "string" ? data.user.id : "";
+        const role = typeof data?.user?.role === "string" ? data.user.role : null;
         if (!id) {
           setAuthError("Unable to determine the current user.");
-          setUserId("");
         } else {
           setUserId(id);
           setAuthError(null);
         }
-
         setUserRole(role);
       } catch (err) {
         console.error("Failed to load auth session", err);
         setAuthError("Failed to load your account. Please refresh.");
-        setUserRole(null);
         setUserId("");
+        setUserRole(null);
       } finally {
         setAuthLoading(false);
       }
     };
 
-    fetchAuthSession();
+    fetchAuth();
   }, []);
 
   useEffect(() => {
@@ -132,7 +87,6 @@ export default function DashboardClient() {
         const data = await response.json().catch(() => ({}));
         throw new Error(data?.error ?? "Failed to load sessions.");
       }
-
       const data = (await response.json()) as Session[];
       setSessions(data);
       setError(null);
@@ -149,12 +103,12 @@ export default function DashboardClient() {
 
   useEffect(() => {
     if (authLoading) return;
-    const tabParam = searchParams.get("tab");
-    if (tabParam === "teaching" && userRole === "TUTOR") {
+    const tab = searchParams.get("tab");
+    if (tab === "teaching" && userRole === "TUTOR") {
       setActiveTab("teaching");
       return;
     }
-    if (tabParam === "learning") {
+    if (tab === "learning") {
       setActiveTab("learning");
       return;
     }
@@ -163,131 +117,278 @@ export default function DashboardClient() {
     router.replace(`?tab=${fallback}`, { scroll: false });
   }, [authLoading, userRole, searchParams, router]);
 
-  const formatter = useMemo(() => {
-    return new Intl.DateTimeFormat(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    });
-  }, []);
-
-  const formatDate = (value: string) => {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return "Invalid date";
-    }
-    return formatter.format(date);
-  };
-
-  const learningSessions = useMemo(() => {
-    if (!userId) return [];
-    return sessions.filter((session) => session.studentId === userId);
-  }, [sessions, userId]);
-
-  const teachingSessions = useMemo(() => {
-    if (!userId) return [];
-    return sessions.filter((session) => session.tutorId === userId);
-  }, [sessions, userId]);
-
-  const updatePromoState = useCallback(
-    (sessionId: string, partial: Partial<PromoFormState>) => {
-      setPromoStates((prev) => {
-        const existing = prev[sessionId] ?? { code: "" };
-        return {
-          ...prev,
-          [sessionId]: { ...existing, ...partial },
-        };
-      });
-    },
+  const formatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(undefined, {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
     [],
   );
 
-  const handlePromoInputChange = useCallback(
-    (sessionId: string, value: string) => {
-      const normalized = value.toUpperCase();
-      updatePromoState(sessionId, {
-        code: normalized,
-        status: "idle",
-        message: undefined,
-        percent: undefined,
-      });
-    },
-    [updatePromoState],
-  );
-
-  const handlePromoApply = useCallback(
-    async (sessionId: string) => {
-      const code = promoStates[sessionId]?.code?.trim() ?? "";
-      if (!code) {
-        updatePromoState(sessionId, {
-          status: "error",
-          message: "Enter a promo code first.",
-        });
-        return;
-      }
-
-      updatePromoState(sessionId, { status: "loading", message: undefined });
-
-      try {
-        const response = await fetch("/api/promos/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
-        });
-
-        const result = await response.json().catch(() => null);
-
-        if (!response.ok || !result?.valid) {
-          const errorMessage =
-            typeof result?.error === "string"
-              ? result.error
-              : "Promo code is invalid.";
-          updatePromoState(sessionId, {
-            status: "error",
-            message: errorMessage,
-            percent: undefined,
-          });
-          return;
-        }
-
-        const percentNumber = Number(result.percent);
-        const safePercent = Number.isFinite(percentNumber)
-          ? percentNumber
-          : 0;
-
-        updatePromoState(sessionId, {
-          status: "applied",
-          message: `Discount Applied: -${safePercent}%`,
-          percent: safePercent,
-        });
-      } catch (error) {
-        console.error("Failed to apply promo", error);
-        updatePromoState(sessionId, {
-          status: "error",
-          message: "Unable to validate promo code right now.",
-          percent: undefined,
-        });
-      }
-    },
-    [promoStates, updatePromoState],
-  );
-
-  const canLeaveReview = (session: Session) => {
-    if (session.review) return false;
-    const endTime = new Date(session.endTime).getTime();
-    const now = Date.now();
-    const hasEnded = endTime <= now;
-    if (session.status === "COMPLETED") {
-      return true;
-    }
-    return session.status === "CONFIRMED" && hasEnded;
+  const formatDate = (value: string) => {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "Invalid date";
+    return formatter.format(date);
   };
 
-  const handleStatusUpdate = async (
-    sessionId: string,
-    status: "CONFIRMED" | "CANCELLED",
-  ) => {
-    setActionLoading(`${sessionId}-${status}`);
-    try {
+  const learningSessions = useMemo(
+    () => sessions.filter((session) => session.studentId === userId),
+    [sessions, userId],
+  );
+
+  const teachingSessions = useMemo(
+    () => sessions.filter((session) => session.tutorId === userId),
+    [sessions, userId],
+  );
+
+  const handleTabChange = (tab: "learning" | "teaching") => {
+    if (tab === "teaching" && userRole !== "TUTOR") return;
+    setActiveTab(tab);
+    router.replace(`?tab=${tab}`, { scroll: false });
+  };
+
+  const renderSessionList = (data: Session[], context: "learning" | "teaching") => {
+    if (data.length === 0) {
+      return null;
+    }
+    return (
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {data.map((session) => {
+          const statusStyle =
+            STATUS_STYLES[session.status] ?? STATUS_STYLES.PENDING;
+          const partner =
+            context === "teaching"
+              ? session.student?.name ?? session.student?.email ?? "Student"
+              : session.tutor?.name ?? session.tutor?.email ?? "Tutor";
+          return (
+            <article
+              key={session.id}
+              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-gray-400">
+                    {session.course?.code ?? "Course"}
+                  </p>
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    {session.course?.title ?? "Untitled Course"}
+                  </h3>
+                  <p className="text-sm text-gray-500">
+                    {context === "teaching" ? "Student" : "Tutor"}: {partner}
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle.bg} ${statusStyle.text}`}
+                >
+                  {statusStyle.label}
+                </span>
+              </div>
+              <div className="mt-4 text-sm text-gray-600">
+                <p>Starts: {formatDate(session.startTime)}</p>
+                <p className="text-xs text-gray-400">
+                  Ends: {formatDate(session.endTime)}
+                </p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  };
+
+  if (authLoading) {
+    return (
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+        Loading your account...
+      </div>
+    );
+  }
+
+  if (!userId) {
+    return (
+      <div className="rounded-2xl border border-yellow-200 bg-yellow-50 p-6 text-center text-sm text-yellow-800">
+        {authError ?? "We couldn't find your account. Please sign in again."}
+      </div>
+    );
+  }
+
+  const learningUpcoming = learningSessions.filter(
+    (session) => session.status !== "CANCELLED",
+  );
+  const reviewHistory = learningSessions.filter((session) => session.review);
+  const teachingUpcoming = teachingSessions.filter(
+    (session) => session.status !== "CANCELLED",
+  );
+  const teachingRequests = teachingSessions.filter(
+    (session) => session.status === "PENDING",
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-full border border-gray-200 bg-white p-2 text-sm font-semibold text-gray-600 shadow-sm">
+        <div className="grid grid-cols-2 rounded-full bg-gray-100 p-1">
+          <button
+            type="button"
+            onClick={() => handleTabChange("learning")}
+            className={`rounded-full px-4 py-2 transition ${
+              activeTab === "learning"
+                ? "bg-white text-gray-900 shadow"
+                : "text-gray-500"
+            }`}
+          >
+            My Learning
+          </button>
+          {userRole === "TUTOR" ? (
+            <button
+              type="button"
+              onClick={() => handleTabChange("teaching")}
+              className={`rounded-full px-4 py-2 transition ${
+                activeTab === "teaching"
+                  ? "bg-white text-gray-900 shadow"
+                  : "text-gray-500"
+              }`}
+            >
+              My Teaching
+            </button>
+          ) : (
+            <span className="rounded-full px-4 py-2 text-center text-gray-400">
+              My Teaching (Tutors only)
+            </span>
+          )}
+        </div>
+      </div>
+
+      {activeTab === "learning" ? (
+        <div className="space-y-8">
+          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">
+                Upcoming Sessions
+              </h2>
+              <Link
+                href="/search"
+                className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:border-gray-300 hover:text-gray-900"
+              >
+                Find a Tutor
+              </Link>
+            </div>
+            {loading ? (
+              <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
+            ) : error ? (
+              <p className="mt-4 text-sm text-red-600">{error}</p>
+            ) : learningUpcoming.length === 0 ? (
+              <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
+                You haven&apos;t booked any sessions yet.
+              </div>
+            ) : (
+              renderSessionList(learningUpcoming, "learning")
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">
+                Review History
+              </h2>
+              <span className="text-sm text-gray-500">
+                Feedback you&apos;ve left for tutors
+              </span>
+            </div>
+            {reviewHistory.length === 0 ? (
+              <p className="mt-4 text-sm text-gray-500">
+                You haven&apos;t reviewed any sessions yet.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {reviewHistory.map((session) => (
+                  <article
+                    key={session.id}
+                    className="rounded-2xl border border-gray-100 bg-gray-50 p-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-base font-semibold text-gray-900">
+                        ⭐ {session.review?.rating.toFixed(1)}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {session.course?.title ?? "Course"}
+                      </p>
+                    </div>
+                    <p className="mt-2 text-sm text-gray-600">
+                      {session.review?.comment?.trim()
+                        ? session.review?.comment
+                        : "No written comment provided."}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-blue-900">
+                  Manage Your Weekly Availability
+                </h2>
+                <p className="text-sm text-blue-800">
+                  Keep your schedule up to date so students can book you only when you&apos;re free.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/schedule"
+                className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
+              >
+                Update Availability
+              </Link>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">
+                Upcoming Classes
+              </h2>
+              <span className="text-sm text-gray-500">
+                Sessions where you&apos;re the tutor
+              </span>
+            </div>
+            {loading ? (
+              <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
+            ) : error ? (
+              <p className="mt-4 text-sm text-red-600">{error}</p>
+            ) : teachingUpcoming.length === 0 ? (
+              <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center">
+                <p className="text-sm text-gray-500">No upcoming classes.</p>
+                <p className="text-xs text-gray-400">
+                  Share your profile to get booked sooner.
+                </p>
+              </div>
+            ) : (
+              renderSessionList(teachingUpcoming, "teaching")
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">Requests</h2>
+              <span className="text-sm text-gray-500">
+                Pending sessions waiting for approval
+              </span>
+            </div>
+            {teachingRequests.length === 0 ? (
+              <p className="mt-4 text-sm text-gray-500">No pending requests.</p>
+            ) : (
+              renderSessionList(teachingRequests, "teaching")
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
