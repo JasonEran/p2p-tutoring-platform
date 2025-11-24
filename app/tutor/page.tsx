@@ -215,6 +215,12 @@ export default function TutorDashboardPage() {
             Community Q&A
           </Link>
           <Link
+            href="/dashboard/schedule"
+            className="rounded-full border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+          >
+            Manage Schedule
+          </Link>
+          <Link
             href="/settings"
             className="rounded-full border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-text)] hover:text-[var(--color-primary)]"
           >

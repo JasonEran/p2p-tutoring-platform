@@ -1,7 +1,7 @@
 'use client';
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 type Session = {
@@ -48,30 +48,15 @@ const STATUS_STYLES: Record<
   string,
   { bg: string; text: string; label: string }
 > = {
-  PENDING: {
-    bg: "bg-yellow-100",
-    text: "text-yellow-800",
-    label: "Pending",
-  },
-  CONFIRMED: {
-    bg: "bg-green-100",
-    text: "text-green-800",
-    label: "Confirmed",
-  },
-  COMPLETED: {
-    bg: "bg-blue-100",
-    text: "text-blue-800",
-    label: "Completed",
-  },
-  CANCELLED: {
-    bg: "bg-red-100",
-    text: "text-red-800",
-    label: "Cancelled",
-  },
+  PENDING: { bg: "bg-yellow-100", text: "text-yellow-800", label: "Pending" },
+  CONFIRMED: { bg: "bg-green-100", text: "text-green-800", label: "Confirmed" },
+  COMPLETED: { bg: "bg-blue-100", text: "text-blue-800", label: "Completed" },
+  CANCELLED: { bg: "bg-red-100", text: "text-red-800", label: "Cancelled" },
 };
 
 export default function DashboardPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +68,9 @@ export default function DashboardPage() {
   const [promoStates, setPromoStates] = useState<
     Record<string, PromoFormState>
   >({});
+  const [activeTab, setActiveTab] = useState<"learning" | "teaching">(
+    "learning",
+  );
 
   useEffect(() => {
     const fetchAuthSession = async () => {
@@ -153,6 +141,22 @@ export default function DashboardPage() {
     loadSessions();
   }, [loadSessions]);
 
+  useEffect(() => {
+    if (authLoading) return;
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "teaching" && userRole === "TUTOR") {
+      setActiveTab("teaching");
+      return;
+    }
+    if (tabParam === "learning") {
+      setActiveTab("learning");
+      return;
+    }
+    const fallback = userRole === "TUTOR" ? "teaching" : "learning";
+    setActiveTab(fallback);
+    router.replace(`?tab=${fallback}`, { scroll: false });
+  }, [authLoading, userRole, searchParams, router]);
+
   const formatter = useMemo(() => {
     return new Intl.DateTimeFormat(undefined, {
       weekday: "short",
@@ -180,51 +184,6 @@ export default function DashboardPage() {
     if (!userId) return [];
     return sessions.filter((session) => session.tutorId === userId);
   }, [sessions, userId]);
-
-  const canLeaveReview = (session: Session) => {
-    if (session.review) return false;
-    const endTime = new Date(session.endTime).getTime();
-    const now = Date.now();
-    const hasEnded = endTime <= now;
-    if (session.status === "COMPLETED") {
-      return true;
-    }
-    return session.status === "CONFIRMED" && hasEnded;
-  };
-
-  const handleStatusUpdate = async (
-    sessionId: string,
-    status: "CONFIRMED" | "CANCELLED",
-  ) => {
-    setActionLoading(`${sessionId}-${status}`);
-    try {
-      const response = await fetch(`/api/my/sessions/${sessionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(
-          typeof data?.error === "string"
-            ? data.error
-            : "Failed to update session.",
-        );
-      }
-
-      const updated = (await response.json()) as Session;
-      setSessions((prev) =>
-        prev.map((session) => (session.id === updated.id ? updated : session)),
-      );
-    } catch (err) {
-      alert(
-        err instanceof Error ? err.message : "Unable to update session status.",
-      );
-    } finally {
-      setActionLoading(null);
-    }
-  };
 
   const updatePromoState = useCallback(
     (sessionId: string, partial: Partial<PromoFormState>) => {
@@ -308,6 +267,51 @@ export default function DashboardPage() {
     },
     [promoStates, updatePromoState],
   );
+
+  const canLeaveReview = (session: Session) => {
+    if (session.review) return false;
+    const endTime = new Date(session.endTime).getTime();
+    const now = Date.now();
+    const hasEnded = endTime <= now;
+    if (session.status === "COMPLETED") {
+      return true;
+    }
+    return session.status === "CONFIRMED" && hasEnded;
+  };
+
+  const handleStatusUpdate = async (
+    sessionId: string,
+    status: "CONFIRMED" | "CANCELLED",
+  ) => {
+    setActionLoading(`${sessionId}-${status}`);
+    try {
+      const response = await fetch(`/api/my/sessions/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to update session.",
+        );
+      }
+
+      const updated = (await response.json()) as Session;
+      setSessions((prev) =>
+        prev.map((session) => (session.id === updated.id ? updated : session)),
+      );
+    } catch (err) {
+      alert(
+        err instanceof Error ? err.message : "Unable to update session status.",
+      );
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   const renderActions = (session: Session, context: "learning" | "teaching") => {
     if (context === "learning") {
@@ -426,10 +430,10 @@ export default function DashboardPage() {
                 );
               }
             }}
-              className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
-            >
-              {payNowLabel}
-            </button>,
+            className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+          >
+            {payNowLabel}
+          </button>,
         );
       }
 
@@ -476,8 +480,7 @@ export default function DashboardPage() {
     return null;
   };
 
-  const renderSection = (
-    title: string,
+  const renderSessionCards = (
     data: Session[],
     context: "learning" | "teaching",
   ) => {
@@ -486,166 +489,223 @@ export default function DashboardPage() {
     }
 
     return (
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">{title}</h2>
-          <p className="text-sm text-gray-500">
-            {context === "learning"
-              ? "Sessions where you're the student"
-              : "Sessions you're teaching"}
-          </p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {data.map((session) => {
-            const statusStyles =
-              STATUS_STYLES[session.status] ?? STATUS_STYLES.PENDING;
-            const startLabel = formatDate(session.startTime);
-            const endLabel = formatDate(session.endTime);
-            const courseTitle = session.course?.title ?? "Untitled Course";
-            const partnerName =
-              context === "teaching"
-                ? session.student?.name ?? session.student?.email ?? "Student"
-                : session.tutor?.name ?? session.tutor?.email ?? "Tutor";
-            const joinButton =
-              session.status === "CONFIRMED" ? (
-                <Link
-                  href={`/room/${session.id}`}
-                  className="rounded-full border border-blue-600 bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-blue-50"
-                >
-                  📹 Join Class
-                </Link>
-              ) : null;
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {data.map((session) => {
+          const statusStyles =
+            STATUS_STYLES[session.status] ?? STATUS_STYLES.PENDING;
+          const startLabel = formatDate(session.startTime);
+          const endLabel = formatDate(session.endTime);
+          const courseTitle = session.course?.title ?? "Untitled Course";
+          const partnerName =
+            context === "teaching"
+              ? session.student?.name ?? session.student?.email ?? "Student"
+              : session.tutor?.name ?? session.tutor?.email ?? "Tutor";
 
-            return (
-              <article
-                key={session.id}
-                className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-gray-400">
-                      {session.course?.code ?? "Course"}
-                    </p>
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      {courseTitle}
-                    </h3>
-                    <p className="text-sm text-gray-500">
-                      {context === "teaching" ? "Student" : "Tutor"}:{" "}
-                      {partnerName}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles.bg} ${statusStyles.text}`}
-                  >
-                    {statusStyles.label}
-                  </span>
+          return (
+            <article
+              key={session.id}
+              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-gray-400">
+                    {session.course?.code ?? "Course"}
+                  </p>
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    {courseTitle}
+                  </h3>
+                  <p className="text-sm text-gray-500">
+                    {context === "teaching" ? "Student" : "Tutor"}:{" "}
+                    {partnerName}
+                  </p>
                 </div>
-                <div className="mt-4 text-sm text-gray-600">
-                  <p>Starts: {startLabel}</p>
-                  <p className="text-xs text-gray-400">Ends: {endLabel}</p>
-                </div>
-                {renderActions(session, context)}
-                {joinButton ? (
-                  <div className="mt-4">{joinButton}</div>
-                ) : null}
-              </article>
-            );
-          })}
-        </div>
-      </section>
+                <span
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles.bg} ${statusStyles.text}`}
+                >
+                  {statusStyles.label}
+                </span>
+              </div>
+              <div className="mt-4 text-sm text-gray-600">
+                <p>Starts: {startLabel}</p>
+                <p className="text-xs text-gray-400">Ends: {endLabel}</p>
+              </div>
+              {renderActions(session, context)}
+            </article>
+          );
+        })}
+      </div>
     );
   };
 
   const isTutor = userRole === "TUTOR";
-  const renderContent = () => {
-    if (authLoading) {
-      return (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[var(--color-background)] px-6 py-10 text-[var(--color-text)]">
+        <div className="mx-auto max-w-5xl rounded-2xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
           Loading your account...
         </div>
-      );
-    }
-
-    if (!userId) {
-      return (
-        <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-6 text-center text-sm text-yellow-800">
-          {authError ?? "We couldn't find your account. Please sign in again."}
-        </div>
-      );
-    }
-
-    if (userRole && userRole !== "STUDENT" && userRole !== "TUTOR") {
-      return (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-          Redirecting you to the admin console...
-        </div>
-      );
-    }
-
-    if (loading) {
-      return (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
-          Loading your sessions...
-        </div>
-      );
-    }
-
-    if (error) {
-      return (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">
-          {error}
-        </div>
-      );
-    }
-
-    if (sessions.length === 0) {
-      return (
-        <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
-          <p className="text-lg font-medium text-gray-700">
-            You have no upcoming sessions.
-          </p>
-          <Link
-            href="/search"
-            className="rounded-full bg-[var(--color-primary)] px-5 py-2 text-sm font-semibold text-white shadow hover:bg-[#111827]"
-          >
-            Book a Session
-          </Link>
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-8">
-        {isTutor ? (
-          <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-blue-900">
-                  Manage Your Weekly Availability
-                </h2>
-                <p className="text-sm text-blue-800">
-                  Keep your schedule up to date so students can book you only when you&apos;re free.
-                </p>
-              </div>
-              <Link
-                href="/dashboard/schedule"
-                className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
-              >
-                Edit Availability
-              </Link>
-            </div>
-          </section>
-        ) : null}
-        {renderSection("Teaching", teachingSessions, "teaching")}
-        {renderSection("Learning", learningSessions, "learning")}
-        {teachingSessions.length === 0 && learningSessions.length === 0 ? (
-          <p className="text-center text-sm text-gray-500">
-            You have no sessions yet.
-          </p>
-        ) : null}
       </div>
     );
+  }
+
+  if (!userId) {
+    return (
+      <div className="min-h-screen bg-[var(--color-background)] px-6 py-10 text-[var(--color-text)]">
+        <div className="mx-auto max-w-5xl rounded-2xl border border-yellow-200 bg-yellow-50 p-6 text-center text-sm text-yellow-800">
+          {authError ?? "We couldn't find your account. Please sign in again."}
+        </div>
+      </div>
+    );
+  }
+
+  const learningUpcoming = learningSessions.filter(
+    (session) => session.status !== "CANCELLED",
+  );
+  const reviewHistory = learningSessions.filter((session) => session.review);
+  const teachingUpcoming = teachingSessions.filter(
+    (session) => session.status !== "CANCELLED",
+  );
+  const teachingRequests = teachingSessions.filter(
+    (session) => session.status === "PENDING",
+  );
+
+  const handleTabClick = (tab: "learning" | "teaching") => {
+    if (tab === "teaching" && !isTutor) {
+      return;
+    }
+    setActiveTab(tab);
+    router.replace(`?tab=${tab}`, { scroll: false });
   };
+
+  const renderLearningTab = () => (
+    <div className="space-y-8">
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Upcoming Sessions
+          </h2>
+          <Link
+            href="/search"
+            className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:border-gray-300 hover:text-gray-900"
+          >
+            Find a Tutor
+          </Link>
+        </div>
+        {loading ? (
+          <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
+        ) : error ? (
+          <p className="mt-4 text-sm text-red-600">{error}</p>
+        ) : learningUpcoming.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
+            You haven&apos;t booked any sessions yet.
+          </div>
+        ) : (
+          renderSessionCards(learningUpcoming, "learning")
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Review History
+          </h2>
+          <span className="text-sm text-gray-500">
+            Feedback you&apos;ve left for tutors
+          </span>
+        </div>
+        {reviewHistory.length === 0 ? (
+          <p className="mt-4 text-sm text-gray-500">
+            You haven&apos;t reviewed any sessions yet.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {reviewHistory.map((session) => (
+              <article
+                key={session.id}
+                className="rounded-2xl border border-gray-100 bg-gray-50 p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-base font-semibold text-gray-900">
+                    ⭐ {session.review?.rating.toFixed(1)}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {session.course?.title ?? "Course"}
+                  </p>
+                </div>
+                <p className="mt-2 text-sm text-gray-600">
+                  {session.review?.comment?.trim()
+                    ? session.review?.comment
+                    : "No written comment provided."}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+
+  const renderTeachingTab = () => (
+    <div className="space-y-8">
+      <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-blue-900">
+              Manage Your Weekly Availability
+            </h2>
+            <p className="text-sm text-blue-800">
+              Keep your schedule up to date so students can book you only when you&apos;re free.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/schedule"
+            className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
+          >
+            Update Availability
+          </Link>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Upcoming Classes
+          </h2>
+          <span className="text-sm text-gray-500">
+            Sessions where you are the tutor
+          </span>
+        </div>
+        {loading ? (
+          <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
+        ) : error ? (
+          <p className="mt-4 text-sm text-red-600">{error}</p>
+        ) : teachingUpcoming.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
+            No upcoming classes. Share your profile to get booked!
+          </div>
+        ) : (
+          renderSessionCards(teachingUpcoming, "teaching")
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">Requests</h2>
+          <span className="text-sm text-gray-500">
+            Pending sessions waiting for approval
+          </span>
+        </div>
+        {teachingRequests.length === 0 ? (
+          <p className="mt-4 text-sm text-gray-500">
+            No pending requests right now.
+          </p>
+        ) : (
+          renderSessionCards(teachingRequests, "teaching")
+        )}
+      </section>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-[var(--color-background)] px-6 py-10 text-[var(--color-text)]">
@@ -671,24 +731,51 @@ export default function DashboardPage() {
             >
               Community Q&A
             </Link>
-            {isTutor ? (
-              <Link
-                href="/dashboard/schedule"
-                className="rounded-full border border-blue-200 px-4 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
-              >
-                Manage Availability
-              </Link>
-            ) : null}
-            <Link
-              href="/settings"
-              className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:border-gray-300 hover:text-gray-900"
-            >
-              Account Settings
-            </Link>
           </div>
         </div>
-        <p className="text-sm text-gray-500">Upcoming Sessions</p>
-        {renderContent()}
+
+        <div className="rounded-full border border-gray-200 bg-white p-2 text-sm font-semibold text-gray-600 shadow-sm">
+          <div className="grid grid-cols-2 rounded-full bg-gray-100 p-1">
+            <button
+              type="button"
+              onClick={() => handleTabClick("learning")}
+              className={`rounded-full px-4 py-2 transition ${
+                activeTab === "learning"
+                  ? "bg-white text-gray-900 shadow"
+                  : "text-gray-500"
+              }`}
+            >
+              My Learning
+            </button>
+            {isTutor ? (
+              <button
+                type="button"
+                onClick={() => handleTabClick("teaching")}
+                className={`rounded-full px-4 py-2 transition ${
+                  activeTab === "teaching"
+                    ? "bg-white text-gray-900 shadow"
+                    : "text-gray-500"
+                }`}
+              >
+                My Teaching
+              </button>
+            ) : (
+              <span className="rounded-full px-4 py-2 text-center text-gray-400">
+                My Teaching (Tutors only)
+              </span>
+            )}
+          </div>
+        </div>
+
+        {loading && sessions.length === 0 ? (
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500">
+            Loading your sessions...
+          </div>
+        ) : activeTab === "learning" ? (
+          renderLearningTab()
+        ) : (
+          renderTeachingTab()
+        )}
       </div>
     </div>
   );
