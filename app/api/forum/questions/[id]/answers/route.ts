@@ -5,9 +5,9 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import prisma from "@/lib/prisma";
 
 type RouteContext = {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 };
 
 type SessionUser = {
@@ -24,7 +24,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const questionId = params.id?.trim();
+    const { id: paramId } = await params;
+    const questionId = paramId?.trim();
     if (!questionId) {
       return NextResponse.json(
         { error: "Question id is required." },

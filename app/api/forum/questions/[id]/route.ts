@@ -3,14 +3,15 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
 type RouteParams = {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 };
 
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    const questionId = params.id?.trim();
+    const { id } = await params;
+    const questionId = id?.trim();
     if (!questionId) {
       return NextResponse.json(
         { error: "Question id is required." },
