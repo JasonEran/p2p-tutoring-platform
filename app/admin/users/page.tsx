@@ -9,6 +9,9 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+
+import { Skeleton } from "@/components/ui/skeleton";
 
 type University = {
   id: string;
@@ -48,6 +51,7 @@ export default function UsersPage() {
     totalPages: 1,
     limit: 10,
   });
+  const [loading, setLoading] = useState(true);
   const [inputValue, setInputValue] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -112,8 +116,11 @@ export default function UsersPage() {
   }, [queryFromParams]);
 
   useEffect(() => {
+    let isMounted = true;
     const controller = new AbortController();
     const fetchUsers = async () => {
+      if (!isMounted) return;
+      setLoading(true);
       try {
         const params = new URLSearchParams();
         params.set("page", String(pageFromParams));
@@ -138,14 +145,22 @@ export default function UsersPage() {
           return;
         }
         console.error(error);
+        toast.error(
+          error instanceof Error ? error.message : "Failed to load users",
+        );
         setUsers([]);
         setMeta({ total: 0, page: 1, totalPages: 1, limit: 10 });
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
     fetchUsers();
 
     return () => {
+      isMounted = false;
       controller.abort();
     };
   }, [pageFromParams, queryFromParams]);
@@ -167,19 +182,27 @@ export default function UsersPage() {
   }, [inputValue]);
 
   const refreshUsers = async () => {
-    const params = new URLSearchParams();
-    params.set("page", "1");
-    if (queryFromParams.trim()) {
-      params.set("query", queryFromParams.trim());
+    try {
+      setLoading(true);
+      const params = new URLSearchParams();
+      params.set("page", "1");
+      params.set("limit", "10");
+      if (queryFromParams.trim()) {
+        params.set("query", queryFromParams.trim());
+      }
+      const response = await fetch(`/api/users?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error("Failed to refresh users list");
+      }
+      const data = (await response.json()) as UsersResponse;
+      setUsers(data.data ?? []);
+      setMeta(data.meta ?? meta);
+    } catch (error) {
+      console.error("Failed to refresh users", error);
+      toast.error("Failed to refresh users");
+    } finally {
+      setLoading(false);
     }
-    const response = await fetch(`/api/users?${params.toString()}`);
-    if (!response.ok) {
-      console.error("Failed to refresh users list");
-      return;
-    }
-    const data = (await response.json()) as UsersResponse;
-    setUsers(data.data ?? []);
-    setMeta(data.meta ?? meta);
   };
 
   const handleEditClick = (user: User) => {
@@ -208,51 +231,65 @@ export default function UsersPage() {
     }));
   };
 
-  const handleSaveClick = async (id: string) => {
-    try {
-      const res = await fetch(`/api/users/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editFormData),
-      });
+  const handleSaveClick = (id: string) => {
+    toast.promise(
+      (async () => {
+        const res = await fetch(`/api/users/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(editFormData),
+        });
 
-      if (!res.ok) {
-        const errorBody = await res.json().catch(() => ({}));
-        console.error("Failed to update user", errorBody);
-        alert("Failed to update user");
-        return;
-      }
+        if (!res.ok) {
+          const errorBody = await res.json().catch(() => ({}));
+          console.error("Failed to update user", errorBody);
+          throw new Error(
+            typeof errorBody?.error === "string"
+              ? errorBody.error
+              : "Failed to update user",
+          );
+        }
 
-      const updatedUser = await res.json();
-      setUsers((prev) =>
-        prev.map((user) => (user.id === id ? updatedUser : user)),
-      );
-      resetEditState();
-    } catch (error) {
-      console.error("Failed to update user", error);
-      alert("Failed to update user");
-    }
+        const updatedUser = await res.json();
+        setUsers((prev) =>
+          prev.map((user) => (user.id === id ? updatedUser : user)),
+        );
+        resetEditState();
+      })(),
+      {
+        loading: "Saving changes...",
+        success: "User updated successfully",
+        error: (error) => error.message ?? "Failed to update user",
+      },
+    );
   };
 
-  const handleDelete = async (id: string) => {
-    try {
-      const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
+  const handleDelete = (id: string) => {
+    toast.promise(
+      (async () => {
+        const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
 
-      if (!res.ok) {
-        const errorBody = await res.json().catch(() => ({}));
-        console.error("Failed to delete user", errorBody);
-        alert("Failed to delete user");
-        return;
-      }
+        if (!res.ok) {
+          const errorBody = await res.json().catch(() => ({}));
+          console.error("Failed to delete user", errorBody);
+          throw new Error(
+            typeof errorBody?.error === "string"
+              ? errorBody.error
+              : "Failed to delete user",
+          );
+        }
 
-      setUsers((prev) => prev.filter((user) => user.id !== id));
-      if (editingId === id) {
-        resetEditState();
-      }
-    } catch (error) {
-      console.error("Failed to delete user", error);
-      alert("Failed to delete user");
-    }
+        setUsers((prev) => prev.filter((user) => user.id !== id));
+        if (editingId === id) {
+          resetEditState();
+        }
+      })(),
+      {
+        loading: "Removing user...",
+        success: "User removed",
+        error: (error) => error.message ?? "Failed to delete user",
+      },
+    );
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -391,7 +428,22 @@ export default function UsersPage() {
             </div>
           </div>
         </div>
-        {users.length === 0 ? (
+        {loading ? (
+          <div className="overflow-hidden rounded-2xl border border-gray-200">
+            <div className="grid grid-cols-5 gap-4 bg-gray-50 px-4 py-3">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+            <div className="space-y-3 p-4">
+              {[...Array(5)].map((_, index) => (
+                <Skeleton key={index} className="h-12 w-full" />
+              ))}
+            </div>
+          </div>
+        ) : users.length === 0 ? (
           <p>No users found.</p>
         ) : (
           <div className="overflow-x-auto">
@@ -515,39 +567,46 @@ export default function UsersPage() {
                           {user.role === "TUTOR" && user.transcriptUrl ? (
                             <button
                               type="button"
-                              onClick={async () => {
+                              onClick={() => {
                                 const next = !user.isVerified;
-                                try {
-                                  const res = await fetch(
-                                    `/api/admin/users/${user.id}/verify`,
-                                    {
-                                      method: "PATCH",
-                                      headers: {
-                                        "Content-Type": "application/json",
+                                toast.promise(
+                                  (async () => {
+                                    const res = await fetch(
+                                      `/api/admin/users/${user.id}/verify`,
+                                      {
+                                        method: "PATCH",
+                                        headers: {
+                                          "Content-Type": "application/json",
+                                        },
+                                        body: JSON.stringify({
+                                          isVerified: next,
+                                        }),
                                       },
-                                      body: JSON.stringify({
-                                        isVerified: next,
-                                      }),
-                                    },
-                                  );
-                                  if (!res.ok) {
-                                    const data = await res
-                                      .json()
-                                      .catch(() => ({}));
-                                    throw new Error(
-                                      typeof data?.error === "string"
-                                        ? data.error
-                                        : "Failed to update status.",
                                     );
-                                  }
-                                  await refreshUsers();
-                                } catch (err) {
-                                  alert(
-                                    err instanceof Error
-                                      ? err.message
-                                      : "Failed to update verification status.",
-                                  );
-                                }
+                                    if (!res.ok) {
+                                      const data = await res
+                                        .json()
+                                        .catch(() => ({}));
+                                      throw new Error(
+                                        typeof data?.error === "string"
+                                          ? data.error
+                                          : "Failed to update status.",
+                                      );
+                                    }
+                                    await refreshUsers();
+                                  })(),
+                                  {
+                                    loading: next
+                                      ? "Approving tutor..."
+                                      : "Unverifying tutor...",
+                                    success: next
+                                      ? "Tutor approved"
+                                      : "Tutor unverified",
+                                    error: (err) =>
+                                      err.message ??
+                                      "Failed to update verification status",
+                                  },
+                                );
                               }}
                               className={`rounded px-3 py-1 text-sm font-semibold text-white ${
                                 user.isVerified
