@@ -29,7 +29,9 @@ export default function Footer() {
             <p className="mt-3 text-sm">
               Empowering students to teach students.
             </p>
-            <p className="mt-3 text-xs text-slate-500">© 2025 P2P Tutors</p>
+            <p className="mt-3 text-xs text-slate-500">
+              © 2025 AetherNex Inc. All rights reserved.
+            </p>
           </div>
           <FooterColumn title="Platform" links={FOOTER_LINKS.platform} />
           <FooterColumn title="Company" links={FOOTER_LINKS.company} />
