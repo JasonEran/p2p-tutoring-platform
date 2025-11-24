@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import HeroSearch from "@/components/hero-search";
-import SmartNavbar from "@/components/smart-navbar";
 import WaitlistForm from "@/components/waitlist-form";
 import prisma from "@/lib/prisma";
 
@@ -23,7 +22,33 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
-      <SmartNavbar />
+      <div className="sticky top-0 z-30 border-b border-white/20 bg-slate-950/80 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-4 text-white">
+          <Link href="/" className="text-lg font-semibold tracking-tight">
+            P2P Tutors
+          </Link>
+          <nav className="flex items-center gap-4 text-sm font-medium text-slate-200">
+            <Link
+              href="/search"
+              className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/40"
+            >
+              Browse Tutors
+            </Link>
+            <Link
+              href="/login"
+              className="rounded-full border border-white/20 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/40"
+            >
+              Sign In
+            </Link>
+            <a
+              href="#waitlist-form"
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg transition hover:bg-slate-100"
+            >
+              Get Early Access
+            </a>
+          </nav>
+        </div>
+      </div>
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-6 py-16 md:py-20">
         <section className="rounded-[40px] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-10 shadow-[0_50px_120px_rgba(15,23,42,0.6)]">
           <div className="grid gap-12 lg:grid-cols-2">

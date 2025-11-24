@@ -6,8 +6,8 @@ import { useSession } from "next-auth/react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function SmartNavbar() {
-  const { data: session, status } = useSession();
-  const userName = session?.user?.name ?? "Dashboard";
+  const { data, status } = useSession();
+  const user = data?.user;
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/20 bg-slate-950/80 backdrop-blur">
@@ -22,7 +22,7 @@ export default function SmartNavbar() {
               <Skeleton className="h-8 w-20 rounded-full bg-white/10" />
               <Skeleton className="h-9 w-32 rounded-full bg-white/10" />
             </>
-          ) : session?.user?.id ? (
+          ) : user?.id ? (
             <>
               <Link
                 href="/dashboard"
@@ -32,14 +32,14 @@ export default function SmartNavbar() {
               </Link>
               <div className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-1">
                 <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-semibold">
-                  {userName
-                    .split(" ")
+                  {user.name
+                    ?.split(" ")
                     .map((part) => part[0])
                     .join("")
                     .slice(0, 2)
-                    .toUpperCase()}
+                    .toUpperCase() ?? "ME"}
                 </span>
-                <span className="text-sm">{userName}</span>
+                <span className="text-sm">{user.name ?? "Member"}</span>
               </div>
             </>
           ) : (
