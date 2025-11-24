@@ -180,3 +180,12 @@ model Question {
   courseId String
   course   Course @relation(fields: [courseId], references: [id])
 }
+
+model PromoCode {
+  id              String @id @default(cuid())
+  code            String @unique
+  discountPercent Int
+  isActive        Boolean @default(true)
+  maxUses         Int?
+  usedCount       Int     @default(0)
+}

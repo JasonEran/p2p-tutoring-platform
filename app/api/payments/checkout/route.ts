@@ -1,3 +1,4 @@
+import type { PromoCode } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import Stripe from "stripe";
@@ -17,6 +18,38 @@ const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const publicBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+const MIN_STRIPE_AMOUNT = 50;
+
+const normalizePromoCode = (value: string) => value.trim().toUpperCase();
+
+const validatePromoCode = async (rawCode: string) => {
+  const code = normalizePromoCode(rawCode);
+  if (!code) {
+    return { error: "Promo code cannot be empty." };
+  }
+
+  const promo = await prisma.promoCode.findFirst({
+    where: {
+      code: { equals: code, mode: "insensitive" },
+    },
+  });
+
+  if (!promo) {
+    return { error: "Promo code not found." };
+  }
+
+  if (!promo.isActive) {
+    return { error: "Promo code is no longer active." };
+  }
+
+  if (promo.maxUses !== null && promo.maxUses !== undefined) {
+    if (promo.usedCount >= promo.maxUses) {
+      return { error: "Promo code has been fully redeemed." };
+    }
+  }
+
+  return { promo };
+};
 
 export async function POST(request: Request) {
   try {
@@ -38,12 +71,27 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
     const sessionId =
       typeof body?.sessionId === "string" ? body.sessionId.trim() : "";
+    const rawPromoCode =
+      typeof body?.promoCode === "string" ? body.promoCode : "";
+    const promoCodeInput = rawPromoCode.trim();
 
     if (!sessionId) {
       return NextResponse.json(
         { error: "sessionId is required." },
         { status: 400 },
       );
+    }
+
+    let appliedPromo: PromoCode | null = null;
+    if (promoCodeInput) {
+      const promoResult = await validatePromoCode(promoCodeInput);
+      if ("error" in promoResult) {
+        return NextResponse.json(
+          { error: promoResult.error },
+          { status: 400 },
+        );
+      }
+      appliedPromo = promoResult.promo;
     }
 
     const tutoringSession = await prisma.session.findUnique({
@@ -80,7 +128,33 @@ export async function POST(request: Request) {
       );
     }
 
-    const unitAmount = Math.round(Number(hourlyRate) * 100);
+    const baseUnitAmount = Math.round(Number(hourlyRate) * 100);
+
+    const discountPercent = appliedPromo
+      ? Math.min(Math.max(appliedPromo.discountPercent, 0), 100)
+      : 0;
+
+    let finalUnitAmount = Math.round(
+      baseUnitAmount * (1 - discountPercent / 100),
+    );
+    if (!Number.isFinite(finalUnitAmount) || finalUnitAmount <= 0) {
+      finalUnitAmount = MIN_STRIPE_AMOUNT;
+    } else {
+      finalUnitAmount = Math.max(finalUnitAmount, MIN_STRIPE_AMOUNT);
+    }
+
+    const productName = appliedPromo
+      ? "Tutoring Session (Discounted)"
+      : "Tutoring Session";
+    const productDescriptionParts = [
+      tutoringSession.course?.title ?? "Tutoring Session",
+    ];
+    if (appliedPromo) {
+      productDescriptionParts.push(
+        `${discountPercent}% off with ${appliedPromo.code.toUpperCase()}`,
+      );
+    }
+    const productDescription = productDescriptionParts.join(" - ");
 
     const checkoutSession = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -92,15 +166,21 @@ export async function POST(request: Request) {
           price_data: {
             currency: "usd",
             product_data: {
-              name: "Tutoring Session",
-              description: tutoringSession.course?.title ?? "Tutoring Session",
+              name: productName,
+              description: productDescription,
             },
-            unit_amount: unitAmount,
+            unit_amount: finalUnitAmount,
           },
         },
       ],
       metadata: {
         sessionId: tutoringSession.id,
+        ...(appliedPromo
+          ? {
+              promoCode: appliedPromo.code,
+              promoPercent: String(discountPercent),
+            }
+          : {}),
       },
     });
 
@@ -108,9 +188,33 @@ export async function POST(request: Request) {
       where: { id: tutoringSession.id },
       data: {
         stripeSessionId: checkoutSession.id,
-        price: hourlyRate,
+        price: Number(finalUnitAmount) / 100,
       },
     });
+
+    if (appliedPromo) {
+      const incrementResult = await prisma.promoCode.updateMany({
+        where: {
+          id: appliedPromo.id,
+          isActive: true,
+          ...(appliedPromo.maxUses !== null &&
+          appliedPromo.maxUses !== undefined
+            ? {
+                usedCount: { lt: appliedPromo.maxUses },
+              }
+            : {}),
+        },
+        data: {
+          usedCount: { increment: 1 },
+        },
+      });
+
+      if (incrementResult.count === 0) {
+        console.warn(
+          `Promo code ${appliedPromo.code} usage increment skipped due to maxUses constraint.`,
+        );
+      }
+    }
 
     return NextResponse.json(
       { url: checkoutSession.url },

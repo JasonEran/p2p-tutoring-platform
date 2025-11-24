@@ -37,6 +37,13 @@ type Session = {
   } | null;
 };
 
+type PromoFormState = {
+  code: string;
+  percent?: number;
+  status?: "idle" | "loading" | "applied" | "error";
+  message?: string;
+};
+
 const STATUS_STYLES: Record<
   string,
   { bg: string; text: string; label: string }
@@ -73,6 +80,9 @@ export default function DashboardPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [promoStates, setPromoStates] = useState<
+    Record<string, PromoFormState>
+  >({});
 
   useEffect(() => {
     const fetchAuthSession = async () => {
@@ -216,25 +226,188 @@ export default function DashboardPage() {
     }
   };
 
+  const updatePromoState = useCallback(
+    (sessionId: string, partial: Partial<PromoFormState>) => {
+      setPromoStates((prev) => {
+        const existing = prev[sessionId] ?? { code: "" };
+        return {
+          ...prev,
+          [sessionId]: { ...existing, ...partial },
+        };
+      });
+    },
+    [],
+  );
+
+  const handlePromoInputChange = useCallback(
+    (sessionId: string, value: string) => {
+      const normalized = value.toUpperCase();
+      updatePromoState(sessionId, {
+        code: normalized,
+        status: "idle",
+        message: undefined,
+        percent: undefined,
+      });
+    },
+    [updatePromoState],
+  );
+
+  const handlePromoApply = useCallback(
+    async (sessionId: string) => {
+      const code = promoStates[sessionId]?.code?.trim() ?? "";
+      if (!code) {
+        updatePromoState(sessionId, {
+          status: "error",
+          message: "Enter a promo code first.",
+        });
+        return;
+      }
+
+      updatePromoState(sessionId, { status: "loading", message: undefined });
+
+      try {
+        const response = await fetch("/api/promos/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+
+        const result = await response.json().catch(() => null);
+
+        if (!response.ok || !result?.valid) {
+          const errorMessage =
+            typeof result?.error === "string"
+              ? result.error
+              : "Promo code is invalid.";
+          updatePromoState(sessionId, {
+            status: "error",
+            message: errorMessage,
+            percent: undefined,
+          });
+          return;
+        }
+
+        const percentNumber = Number(result.percent);
+        const safePercent = Number.isFinite(percentNumber)
+          ? percentNumber
+          : 0;
+
+        updatePromoState(sessionId, {
+          status: "applied",
+          message: `Discount Applied: -${safePercent}%`,
+          percent: safePercent,
+        });
+      } catch (error) {
+        console.error("Failed to apply promo", error);
+        updatePromoState(sessionId, {
+          status: "error",
+          message: "Unable to validate promo code right now.",
+          percent: undefined,
+        });
+      }
+    },
+    [promoStates, updatePromoState],
+  );
+
   const renderActions = (session: Session, context: "learning" | "teaching") => {
     if (context === "learning") {
       const buttons: ReactNode[] = [];
 
       if (session.status === "CONFIRMED" && !session.isPaid) {
-        const paymentLabel =
-          typeof session.price === "number" || typeof session.price === "string"
-            ? Number(session.price).toFixed(2)
+        const promoState = promoStates[session.id] ?? { code: "" };
+        const basePriceValue =
+          typeof session.price === "number"
+            ? session.price
+            : typeof session.price === "string" && session.price
+              ? Number(session.price)
+              : null;
+        const discountPercent =
+          promoState.status === "applied" && typeof promoState.percent === "number"
+            ? Math.min(Math.max(promoState.percent, 0), 100)
             : null;
+        const discountedPriceValue =
+          basePriceValue !== null && discountPercent !== null
+            ? Math.max(basePriceValue * (1 - discountPercent / 100), 0)
+            : basePriceValue;
+        const basePriceLabel =
+          basePriceValue !== null ? `$${basePriceValue.toFixed(2)}` : null;
+        const discountedPriceLabel =
+          discountedPriceValue !== null && discountPercent !== null
+            ? `$${discountedPriceValue.toFixed(2)}`
+            : null;
+        const payNowLabel = discountedPriceLabel
+          ? `Pay Now (${basePriceLabel} -> ${discountedPriceLabel})`
+          : `Pay Now${basePriceLabel ? ` (${basePriceLabel})` : ""}`;
+
+        buttons.push(
+          <div
+            key="promo"
+            className="w-full rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700"
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Promo Code
+            </p>
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={promoState.code}
+                onChange={(event) =>
+                  handlePromoInputChange(session.id, event.target.value)
+                }
+                placeholder="SAVE10"
+                className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+              <button
+                type="button"
+                onClick={() => handlePromoApply(session.id)}
+                disabled={promoState.status === "loading"}
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-300"
+              >
+                {promoState.status === "loading" ? "Applying..." : "Apply"}
+              </button>
+            </div>
+            {basePriceLabel ? (
+              <p className="mt-2 text-xs text-gray-500">
+                {discountedPriceLabel
+                  ? `Subtotal: ${basePriceLabel} -> ${discountedPriceLabel}`
+                  : `Subtotal: ${basePriceLabel}`}
+              </p>
+            ) : null}
+            {promoState.message ? (
+              <p
+                className={`mt-2 text-xs font-semibold ${
+                  promoState.status === "applied"
+                    ? "text-green-600"
+                    : "text-rose-600"
+                }`}
+              >
+                {promoState.message}
+              </p>
+            ) : null}
+          </div>,
+        );
+
         buttons.push(
           <button
             key="pay"
             type="button"
             onClick={async () => {
               try {
+                const appliedPromoCode =
+                  promoState.status === "applied" && promoState.code.trim()
+                    ? promoState.code.trim()
+                    : undefined;
+                const payload: {
+                  sessionId: string;
+                  promoCode?: string;
+                } = { sessionId: session.id };
+                if (appliedPromoCode) {
+                  payload.promoCode = appliedPromoCode;
+                }
                 const response = await fetch("/api/payments/checkout", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ sessionId: session.id }),
+                  body: JSON.stringify(payload),
                 });
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok || typeof data?.url !== "string") {
@@ -253,10 +426,10 @@ export default function DashboardPage() {
                 );
               }
             }}
-            className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
-          >
-            {`Pay Now${paymentLabel ? ` ($${paymentLabel})` : ""}`}
-          </button>,
+              className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500"
+            >
+              {payNowLabel}
+            </button>,
         );
       }
 
