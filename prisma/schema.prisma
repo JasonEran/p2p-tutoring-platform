@@ -48,6 +48,7 @@ model User {
   conversationsInitiated Conversation[] @relation("UserAConversations")
   conversationsReceived  Conversation[] @relation("UserBConversations")
   messagesSent           Message[]      @relation("UserMessages")
+  questionsAsked         Question[]
 }
 
 model Course {
@@ -67,6 +68,7 @@ model Course {
 
   tutors   User[]    @relation("TutorCourses")
   sessions Session[]
+  questions Question[]
 }
 
 model Session {
@@ -164,4 +166,17 @@ enum SessionStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+}
+
+model Question {
+  id        String   @id @default(cuid())
+  title     String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  studentId String
+  student   User   @relation(fields: [studentId], references: [id])
+
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id])
 }

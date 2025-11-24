@@ -492,6 +492,12 @@ export default function DashboardPage() {
             >
               Open Inbox
             </Link>
+            <Link
+              href="/forum"
+              className="rounded-full border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50"
+            >
+              Community Q&A
+            </Link>
             {isTutor ? (
               <Link
                 href="/dashboard/schedule"

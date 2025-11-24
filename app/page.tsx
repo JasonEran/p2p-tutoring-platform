@@ -62,6 +62,12 @@ export default function LandingPage() {
             {isAuthenticated ? (
               <>
                 <Link
+                  href="/forum"
+                  className="rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900"
+                >
+                  Community Q&A
+                </Link>
+                <Link
                   href={dashboardHref}
                   className="rounded-full bg-gray-900 px-4 py-2 text-white transition hover:bg-gray-700"
                 >
@@ -91,6 +97,12 @@ export default function LandingPage() {
                   className="rounded-full border border-transparent px-4 py-2 text-gray-600 transition hover:text-gray-900"
                 >
                   Sign In
+                </Link>
+                <Link
+                  href="/forum"
+                  className="rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900"
+                >
+                  Community Q&A
                 </Link>
                 <Link
                   href="/login"
