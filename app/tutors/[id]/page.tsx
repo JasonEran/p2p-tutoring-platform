@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 
+import AuthGateModal from "@/components/auth/AuthGateModal";
+
 type TutorProfile = {
   id: string;
   name: string | null;
@@ -36,11 +38,12 @@ type TutorProfile = {
 export default function TutorProfilePage() {
   const params = useParams();
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const tutorId = typeof params?.id === "string" ? params.id : "";
   const [profile, setProfile] = useState<TutorProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isGateOpen, setIsGateOpen] = useState(false);
 
   useEffect(() => {
     if (!tutorId) {
@@ -105,16 +108,16 @@ export default function TutorProfilePage() {
     });
   };
 
-  const isLoggedIn = Boolean(session?.user?.id);
+  const isLoggedIn = status === "authenticated" && Boolean(session?.user?.id);
   const getBookHref = (id: string) => `/book?tutorId=${id}`;
 
   const handleBookClick = (id: string) => {
     const bookHref = getBookHref(id);
     if (isLoggedIn) {
       router.push(bookHref);
-    } else {
-      router.push(`/register?callbackUrl=${encodeURIComponent(bookHref)}`);
+      return;
     }
+    setIsGateOpen(true);
   };
 
   if (loading) {
@@ -311,6 +314,12 @@ export default function TutorProfilePage() {
           </Link>
         </div>
       </div>
+      <AuthGateModal
+        isOpen={isGateOpen}
+        onClose={() => setIsGateOpen(false)}
+        tutorName={profile.name ?? "this tutor"}
+        callbackUrl={getBookHref(profile.id)}
+      />
     </div>
   );
 }
