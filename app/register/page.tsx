@@ -16,6 +16,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"STUDENT" | "TUTOR">("STUDENT");
   const [universityId, setUniversityId] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [universities, setUniversities] = useState<University[]>([]);
   const [loadingUniversities, setLoadingUniversities] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export default function RegisterPage() {
     event.preventDefault();
     setFormError(null);
 
-    if (!name || !email || !password || !universityId) {
+    if (!name || !email || !password || !universityId || !inviteCode) {
       setFormError("All fields are required.");
       return;
     }
@@ -64,6 +65,7 @@ export default function RegisterPage() {
           password,
           role,
           universityId,
+          inviteCode,
         }),
       });
 
@@ -141,6 +143,19 @@ export default function RegisterPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">
+              Invite Code (Required)
+            </label>
+            <input
+              type="text"
+              value={inviteCode}
+              onChange={(event) => setInviteCode(event.target.value)}
+              placeholder="Enter your invite code..."
+              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-gray-900 focus:border-[var(--color-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20"
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700">
               Role
             </label>
             <select
@@ -202,4 +217,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-

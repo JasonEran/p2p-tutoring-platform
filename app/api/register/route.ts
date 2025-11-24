@@ -16,6 +16,25 @@ export async function POST(request: Request) {
       typeof body?.role === "string" ? body.role.trim().toUpperCase() : "";
     const universityId =
       typeof body?.universityId === "string" ? body.universityId.trim() : "";
+    const inviteCode =
+      typeof body?.inviteCode === "string" ? body.inviteCode.trim() : "";
+
+    const serverInviteCode = process.env.REGISTRATION_INVITE_CODE;
+
+    if (!serverInviteCode) {
+      console.error("REGISTRATION_INVITE_CODE is not configured.");
+      return NextResponse.json(
+        { error: "Registrations are temporarily disabled." },
+        { status: 403 },
+      );
+    }
+
+    if (!inviteCode || inviteCode !== serverInviteCode) {
+      return NextResponse.json(
+        { error: "Invalid Invite Code" },
+        { status: 403 },
+      );
+    }
 
     if (!name || !email || !password || !roleInput || !universityId) {
       return NextResponse.json(
