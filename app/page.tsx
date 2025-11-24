@@ -44,7 +44,7 @@ export default async function LandingPage() {
 
   const [liveCourses, liveTutors] = await Promise.all([
     prisma.course.findMany({
-      select: { code: true },
+      select: { code: true, title: true },
       take: 10,
       orderBy: { createdAt: "desc" },
     }),
@@ -73,7 +73,17 @@ export default async function LandingPage() {
   ]);
 
   const recommendedSet = Array.from(
-    new Set(liveCourses.map((course) => course.code).filter(Boolean)),
+    new Set(
+      liveCourses
+        .map((course) => {
+          const label =
+            course.title?.trim() && course.title.trim().length > 0
+              ? course.title.trim()
+              : course.code?.trim() ?? "";
+          return label.length > 0 ? label : null;
+        })
+        .filter(Boolean),
+    ),
   );
   const recommendedCodes =
     recommendedSet.slice(0, 3).length > 0
