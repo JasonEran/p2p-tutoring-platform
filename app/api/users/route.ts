@@ -1,13 +1,27 @@
 import { Prisma, UserRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
 
 import prisma from "@/lib/prisma";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 const ALLOWED_ROLES: UserRole[] = ["STUDENT", "TUTOR"];
 
+type SessionUser = {
+  id?: string | null;
+  role?: string | null;
+};
+
 export async function GET(request: Request) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as SessionUser | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { searchParams } = new URL(request.url);
     const pageParam = Number(searchParams.get("page"));
     const limitParam = Number(searchParams.get("limit"));
@@ -75,6 +89,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as SessionUser | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await request.json().catch(() => null);
 
     const name = typeof body?.name === "string" ? body.name.trim() : "";

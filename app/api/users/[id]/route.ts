@@ -1,7 +1,9 @@
 import { Prisma, UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
 
 import prisma from "@/lib/prisma";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 type Params = {
   params: Promise<{
@@ -9,8 +11,20 @@ type Params = {
   }>;
 };
 
+type SessionUser = {
+  id?: string | null;
+  role?: string | null;
+};
+
 export async function GET(request: Request, { params }: Params) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as SessionUser | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { id } = await params;
 
     if (!id) {
@@ -41,6 +55,13 @@ export async function GET(request: Request, { params }: Params) {
 
 export async function PATCH(request: Request, { params }: Params) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as SessionUser | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { id } = await params;
 
     if (!id) {
@@ -126,6 +147,13 @@ export async function PATCH(request: Request, { params }: Params) {
 
 export async function DELETE(request: Request, { params }: Params) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as SessionUser | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { id } = await params;
 
     if (!id) {

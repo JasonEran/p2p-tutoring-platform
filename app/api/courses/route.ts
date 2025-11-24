@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
 
 import prisma from "@/lib/prisma";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 
 export async function GET(request: Request) {
   try {
@@ -22,6 +24,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const session = await getServerSession(authOptions);
+    const currentUser = session?.user as { id?: string | null; role?: string | null } | undefined;
+
+    if (!currentUser?.id || currentUser.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await request.json().catch(() => null);
     const code = typeof body?.code === "string" ? body.code.trim() : "";
     const title = typeof body?.title === "string" ? body.title.trim() : "";
