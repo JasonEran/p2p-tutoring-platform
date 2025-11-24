@@ -87,6 +87,27 @@ export const sendSessionStatusEmail = async (
     attachments,
   });
 };
+
+export const sendWaitlistEmail = async (
+  email: string,
+  options?: {
+    subject?: string;
+    firstName?: string;
+  },
+) => {
+  const trimmedEmail = email?.trim();
+  if (!trimmedEmail) return;
+
+  const subject = options?.subject ?? "You're on the list!";
+  const firstName = options?.firstName ?? "friend";
+
+  await safeSend({
+    from: fromAddress,
+    to: trimmedEmail,
+    subject,
+    html: `<p>Hi ${firstName},</p><p>Thanks for joining the P2P Tutors waitlist. We’ll reach out the moment early access opens at your university.</p>`,
+  });
+};
 const toUtcArray = (date: Date): [number, number, number, number, number] => [
   date.getUTCFullYear(),
   date.getUTCMonth() + 1,
