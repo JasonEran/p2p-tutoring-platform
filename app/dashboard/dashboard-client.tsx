@@ -1,7 +1,7 @@
 'use client';
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 type Session = {
@@ -17,10 +17,7 @@ type Session = {
   review?: { id: string; rating: number; comment?: string | null } | null;
 };
 
-const STATUS_STYLES: Record<
-  string,
-  { bg: string; text: string; label: string }
-> = {
+const STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
   PENDING: { bg: "bg-yellow-100", text: "text-yellow-800", label: "Pending" },
   CONFIRMED: { bg: "bg-green-100", text: "text-green-800", label: "Confirmed" },
   COMPLETED: { bg: "bg-blue-100", text: "text-blue-800", label: "Completed" },
@@ -29,17 +26,14 @@ const STATUS_STYLES: Record<
 
 export default function DashboardClient() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [userId, setUserId] = useState("");
   const [userRole, setUserRole] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"learning" | "teaching">(
-    "learning",
-  );
 
   useEffect(() => {
     const fetchAuth = async () => {
@@ -101,22 +95,6 @@ export default function DashboardClient() {
     loadSessions();
   }, [loadSessions]);
 
-  useEffect(() => {
-    if (authLoading) return;
-    const tab = searchParams.get("tab");
-    if (tab === "teaching" && userRole === "TUTOR") {
-      setActiveTab("teaching");
-      return;
-    }
-    if (tab === "learning") {
-      setActiveTab("learning");
-      return;
-    }
-    const fallback = userRole === "TUTOR" ? "teaching" : "learning";
-    setActiveTab(fallback);
-    router.replace(`?tab=${fallback}`, { scroll: false });
-  }, [authLoading, userRole, searchParams, router]);
-
   const formatter = useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -145,13 +123,37 @@ export default function DashboardClient() {
     [sessions, userId],
   );
 
-  const handleTabChange = (tab: "learning" | "teaching") => {
-    if (tab === "teaching" && userRole !== "TUTOR") return;
-    setActiveTab(tab);
-    router.replace(`?tab=${tab}`, { scroll: false });
+  
+  const handleStatusUpdate = async (
+    sessionId: string,
+    status: "CONFIRMED" | "CANCELLED",
+  ) => {
+    setActionLoading(`${sessionId}-${status}`);
+    try {
+      const response = await fetch(`/api/my/sessions/${sessionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(
+          typeof data?.error === "string" ? data.error : "Failed to update session.",
+        );
+      }
+
+      const updated = (await response.json()) as Session;
+      setSessions((prev) => prev.map((session) => (session.id === updated.id ? updated : session)));
+    } catch (err) {
+      console.error("Unable to update session status.", err);
+      setError(err instanceof Error ? err.message : "Unable to update session status.");
+    } finally {
+      setActionLoading(null);
+    }
   };
 
-  const renderSessionList = (data: Session[], context: "learning" | "teaching") => {
+const renderSessionList = (data: Session[], context: "learning" | "teaching") => {
     if (data.length === 0) {
       return null;
     }
@@ -227,182 +229,89 @@ export default function DashboardClient() {
     (session) => session.status === "PENDING",
   );
 
-  return (
-    <div className="space-y-6">
-      <div className="rounded-full border border-gray-200 bg-white p-2 text-sm font-semibold text-gray-600 shadow-sm">
-        <div className="grid grid-cols-2 rounded-full bg-gray-100 p-1">
-          <button
-            type="button"
-            onClick={() => handleTabChange("learning")}
-            className={`rounded-full px-4 py-2 transition ${
-              activeTab === "learning"
-                ? "bg-white text-gray-900 shadow"
-                : "text-gray-500"
-            }`}
-          >
-            My Learning
-          </button>
-          {userRole === "TUTOR" ? (
-            <button
-              type="button"
-              onClick={() => handleTabChange("teaching")}
-              className={`rounded-full px-4 py-2 transition ${
-                activeTab === "teaching"
-                  ? "bg-white text-gray-900 shadow"
-                  : "text-gray-500"
-              }`}
-            >
-              My Teaching
-            </button>
-          ) : (
-            <span className="rounded-full px-4 py-2 text-center text-gray-400">
-              My Teaching (Tutors only)
-            </span>
-          )}
-        </div>
-      </div>
+  const summaryCards = [
+    {
+      label: "Learning Sessions",
+      value: learningUpcoming.length,
+      caption: "Next 14 days",
+    },
+    {
+      label: "Teaching Sessions",
+      value: teachingUpcoming.length,
+      caption: "Confirmed classes",
+    },
+    {
+      label: "Pending Requests",
+      value: teachingRequests.length,
+      caption: "Need your response",
+    },
+  ];
 
-      {activeTab === "learning" ? (
-        <div className="space-y-8">
-          <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-blue-900">
-                  Plan Your Next Learning Sprint
-                </h2>
-                <p className="text-sm text-blue-800">
-                  Jump right back into booking, asking questions, or refreshing your profile.
-                </p>
-              </div>
+  return (
+    <div className="space-y-8">
+      <section className="grid gap-4 md:grid-cols-3">
+        {summaryCards.map((card) => (
+          <div
+            key={card.label}
+            className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+          >
+            <p className="text-xs uppercase tracking-wide text-gray-400">
+              {card.label}
+            </p>
+            <p className="mt-3 text-3xl font-semibold text-gray-900">
+              {card.value}
+            </p>
+            <p className="text-xs text-gray-500">{card.caption}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">
+            Upcoming Learning Sessions
+          </h2>
+          <Link
+            href="/search"
+            className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:border-gray-300 hover:text-gray-900"
+          >
+            Book More Time
+          </Link>
+        </div>
+        {loading ? (
+          <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
+        ) : error ? (
+          <p className="mt-4 text-sm text-red-600">{error}</p>
+        ) : learningUpcoming.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
+            You haven&apos;t booked any sessions yet.
+          </div>
+        ) : (
+          renderSessionList(learningUpcoming, "learning")
+        )}
+      </section>
+
+      {userRole === "TUTOR" ? (
+        <>
+          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-semibold text-gray-900">
+                Upcoming Teaching Schedule
+              </h2>
               <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide">
                 <Link
-                  href="/search"
-                  className="rounded-full bg-blue-600 px-4 py-2 text-white transition hover:bg-blue-700"
-                >
-                  Find Tutors
-                </Link>
-                <Link
-                  href="/forum"
-                  className="rounded-full border border-blue-200 px-4 py-2 text-blue-700 transition hover:bg-white"
-                >
-                  Community Q&A
-                </Link>
-                <Link
-                  href="/settings"
-                  className="rounded-full border border-blue-200 px-4 py-2 text-blue-700 transition hover:bg-white"
-                >
-                  Update Profile
-                </Link>
-              </div>
-            </div>
-          </section>
-          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">
-                Upcoming Sessions
-              </h2>
-              <Link
-                href="/search"
-                className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 hover:border-gray-300 hover:text-gray-900"
-              >
-                Find a Tutor
-              </Link>
-            </div>
-            {loading ? (
-              <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
-            ) : error ? (
-              <p className="mt-4 text-sm text-red-600">{error}</p>
-            ) : learningUpcoming.length === 0 ? (
-              <div className="mt-4 rounded-2xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center text-sm text-gray-500">
-                You haven&apos;t booked any sessions yet.
-              </div>
-            ) : (
-              renderSessionList(learningUpcoming, "learning")
-            )}
-          </section>
-
-          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">
-                Review History
-              </h2>
-              <span className="text-sm text-gray-500">
-                Feedback you&apos;ve left for tutors
-              </span>
-            </div>
-            {reviewHistory.length === 0 ? (
-              <p className="mt-4 text-sm text-gray-500">
-                You haven&apos;t reviewed any sessions yet.
-              </p>
-            ) : (
-              <div className="mt-4 space-y-4">
-                {reviewHistory.map((session) => (
-                  <article
-                    key={session.id}
-                    className="rounded-2xl border border-gray-100 bg-gray-50 p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-base font-semibold text-gray-900">
-                        ⭐ {session.review?.rating.toFixed(1)}
-                      </p>
-                      <p className="text-xs text-gray-500">
-                        {session.course?.title ?? "Course"}
-                      </p>
-                    </div>
-                    <p className="mt-2 text-sm text-gray-600">
-                      {session.review?.comment?.trim()
-                        ? session.review?.comment
-                        : "No written comment provided."}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      ) : (
-        <div className="space-y-8">
-          <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-blue-900">
-                  Manage Your Weekly Availability
-                </h2>
-                <p className="text-sm text-blue-800">
-                  Keep your schedule up to date so students can book you only when you&apos;re free.
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link
                   href="/dashboard/schedule"
-                  className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
+                  className="rounded-full bg-slate-900 px-4 py-2 text-white"
                 >
-                  Update Availability
-                </Link>
-                <Link
-                  href="/settings"
-                  className="rounded-full border border-blue-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-blue-700 transition hover:bg-white"
-                >
-                  Edit Profile
+                  Availability
                 </Link>
                 <Link
                   href={`/tutors/${userId}`}
-                  className="rounded-full border border-blue-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-blue-700 transition hover:bg-white"
+                  className="rounded-full border border-gray-200 px-4 py-2 text-slate-700"
                 >
-                  View Public Page
+                  Public Profile
                 </Link>
               </div>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">
-                Upcoming Classes
-              </h2>
-              <span className="text-sm text-gray-500">
-                Sessions where you&apos;re the tutor
-              </span>
             </div>
             {loading ? (
               <p className="mt-4 text-sm text-gray-500">Loading sessions...</p>
@@ -422,19 +331,116 @@ export default function DashboardClient() {
 
           <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-gray-900">Requests</h2>
+              <h2 className="text-xl font-semibold text-gray-900">
+                Requests Requiring Action
+              </h2>
               <span className="text-sm text-gray-500">
-                Pending sessions waiting for approval
+                Confirm or decline new bookings
               </span>
             </div>
             {teachingRequests.length === 0 ? (
               <p className="mt-4 text-sm text-gray-500">No pending requests.</p>
             ) : (
-              renderSessionList(teachingRequests, "teaching")
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {teachingRequests.map((session) => {
+                  const statusStyle =
+                    STATUS_STYLES[session.status] ?? STATUS_STYLES.PENDING;
+                  const studentName =
+                    session.student?.name ??
+                    session.student?.email ??
+                    "Assigned Student";
+                  return (
+                    <article
+                      key={session.id}
+                      className="rounded-2xl border border-gray-200 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-wide text-gray-400">
+                            {session.course?.code ?? "Course"}
+                          </p>
+                          <h3 className="text-lg font-semibold text-gray-900">
+                            {session.course?.title ?? "Untitled Course"}
+                          </h3>
+                          <p className="text-sm text-gray-500">
+                            Student: {studentName}
+                          </p>
+                        </div>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyle.bg} ${statusStyle.text}`}
+                        >
+                          {statusStyle.label}
+                        </span>
+                      </div>
+                      <div className="mt-3 text-sm text-gray-600">
+                        <p>Starts: {formatDate(session.startTime)}</p>
+                        <p className="text-xs text-gray-400">
+                          Ends: {formatDate(session.endTime)}
+                        </p>
+                      </div>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleStatusUpdate(session.id, "CONFIRMED")}
+                          disabled={actionLoading === `${session.id}-CONFIRMED`}
+                          className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStatusUpdate(session.id, "CANCELLED")}
+                          disabled={actionLoading === `${session.id}-CANCELLED`}
+                          className="rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )}
           </section>
+        </>
+      ) : null}
+
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold text-gray-900">Review History</h2>
+          <span className="text-sm text-gray-500">
+            Feedback you&apos;ve left for tutors
+          </span>
         </div>
-      )}
+        {reviewHistory.length === 0 ? (
+          <p className="mt-4 text-sm text-gray-500">
+            You haven&apos;t reviewed any sessions yet.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {reviewHistory.map((session) => (
+              <article
+                key={session.id}
+                className="rounded-2xl border border-gray-100 bg-gray-50 p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-base font-semibold text-gray-900">
+                    ? {session.review?.rating.toFixed(1)}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {session.course?.title ?? "Course"}
+                  </p>
+                </div>
+                <p className="mt-2 text-sm text-gray-600">
+                  {session.review?.comment?.trim()
+                    ? session.review?.comment
+                    : "No written comment provided."}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
