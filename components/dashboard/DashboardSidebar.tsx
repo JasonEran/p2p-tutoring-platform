@@ -23,14 +23,14 @@ type MenuSection = {
 
 const MENU: MenuSection[] = [
   {
-    label: "∏≈¿¿",
+    label: "Overview",
     items: [
       { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { title: "My Inbox", href: "/inbox", icon: MessageSquare },
     ],
   },
   {
-    label: "—ßœ∞",
+    label: "Learning",
     items: [
       { title: "Learning Hub", href: "/dashboard/learning", icon: BookOpen },
       { title: "Find Tutors", href: "/search", icon: CalendarDays },
@@ -38,7 +38,7 @@ const MENU: MenuSection[] = [
     ],
   },
   {
-    label: "ΩÃ—ß",
+    label: "Teaching",
     items: [
       { title: "Teaching Console", href: "/dashboard/teaching", icon: GraduationCap },
       { title: "Availability", href: "/dashboard/schedule", icon: CalendarDays },
@@ -82,7 +82,7 @@ export default function DashboardSidebar() {
           </div>
         ))}
       </nav>
-      <p className="text-xs text-gray-400">v1.0 ? Alpha Network</p>
+      <p className="text-xs text-gray-400">v1.0 - Alpha Network</p>
     </aside>
   );
 }
