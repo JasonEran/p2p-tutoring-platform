@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -66,6 +66,13 @@ export default function SmartNavbar() {
           </span>
           <span className="hidden text-sm md:inline">{user.name ?? "Member"}</span>
         </div>
+        <button
+          type="button"
+          onClick={() => signOut({ callbackUrl: "/" })}
+          className="rounded-full border border-white/20 px-4 py-2 text-white transition hover:border-white/60"
+        >
+          Sign Out
+        </button>
       </div>
     );
   };
@@ -125,6 +132,16 @@ export default function SmartNavbar() {
               <div className="rounded-lg border border-white/20 px-4 py-3 text-center text-white/80">
                 {user.name ?? "Member"}
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  signOut({ callbackUrl: "/" });
+                }}
+                className="block w-full rounded-lg border border-white/20 px-4 py-2 text-center text-white transition hover:border-white/60"
+              >
+                Sign Out
+              </button>
             </div>
           )}
         </div>
