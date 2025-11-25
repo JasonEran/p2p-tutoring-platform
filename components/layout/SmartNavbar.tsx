@@ -54,6 +54,14 @@ export default function SmartNavbar() {
 
     return (
       <div className="flex items-center gap-3 text-sm font-semibold text-white">
+        {role === "ADMIN" ? (
+          <Link
+            href="/admin"
+            className="rounded-full border border-white/20 px-4 py-2 text-white transition hover:border-white/60"
+          >
+            Admin Console
+          </Link>
+        ) : null}
         <Link
           href={dashboardHref}
           className="rounded-full bg-white px-4 py-2 text-slate-900 shadow-lg transition hover:bg-slate-100"
