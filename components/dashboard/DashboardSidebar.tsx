@@ -1,4 +1,4 @@
-ï»¿'use client';
+'use client';
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,42 +18,31 @@ type MenuSection = {
     title: string;
     href: string;
     icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
-    matchPath?: string;
   }>;
 };
 
 const MENU: MenuSection[] = [
   {
-    label: "æ¦‚è§ˆ",
+    label: "¸ÅÀÀ",
     items: [
       { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { title: "My Inbox", href: "/inbox", icon: MessageSquare },
     ],
   },
   {
-    label: "å­¦ä¹ ",
+    label: "Ñ§Ï°",
     items: [
-      { title: "Find Tutors", href: "/search", icon: BookOpen },
-      {
-        title: "My Schedule",
-        href: "/dashboard?tab=learning",
-        matchPath: "/dashboard",
-        icon: CalendarDays,
-      },
+      { title: "Learning Hub", href: "/dashboard/learning", icon: BookOpen },
+      { title: "Find Tutors", href: "/search", icon: CalendarDays },
       { title: "Community Q&A", href: "/forum", icon: Users },
     ],
   },
   {
-    label: "æ•™å­¦",
+    label: "½ÌÑ§",
     items: [
-      {
-        title: "Tutor Console",
-        href: "/dashboard?tab=teaching",
-        matchPath: "/dashboard",
-        icon: GraduationCap,
-      },
+      { title: "Teaching Console", href: "/dashboard/teaching", icon: GraduationCap },
       { title: "Availability", href: "/dashboard/schedule", icon: CalendarDays },
-      { title: "Earnings", href: "/dashboard?view=earnings", matchPath: "/dashboard", icon: Wallet },
+      { title: "Earnings", href: "/dashboard?view=earnings", icon: Wallet },
     ],
   },
 ];
@@ -74,8 +63,7 @@ export default function DashboardSidebar() {
             </p>
             <div className="mt-2 space-y-1">
               {section.items.map((item) => {
-                const targetPath = item.matchPath ?? item.href;
-                const isActive = pathname === targetPath;
+                const isActive = pathname === item.href;
                 const Icon = item.icon;
                 return (
                   <Link
@@ -94,7 +82,7 @@ export default function DashboardSidebar() {
           </div>
         ))}
       </nav>
-      <p className="text-xs text-gray-400">v1.0 â€¢ Alpha Network</p>
+      <p className="text-xs text-gray-400">v1.0 ? Alpha Network</p>
     </aside>
   );
 }
