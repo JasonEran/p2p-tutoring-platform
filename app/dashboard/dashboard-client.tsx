@@ -264,6 +264,38 @@ export default function DashboardClient() {
 
       {activeTab === "learning" ? (
         <div className="space-y-8">
+          <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-blue-900">
+                  Plan Your Next Learning Sprint
+                </h2>
+                <p className="text-sm text-blue-800">
+                  Jump right back into booking, asking questions, or refreshing your profile.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide">
+                <Link
+                  href="/search"
+                  className="rounded-full bg-blue-600 px-4 py-2 text-white transition hover:bg-blue-700"
+                >
+                  Find Tutors
+                </Link>
+                <Link
+                  href="/forum"
+                  className="rounded-full border border-blue-200 px-4 py-2 text-blue-700 transition hover:bg-white"
+                >
+                  Community Q&A
+                </Link>
+                <Link
+                  href="/settings"
+                  className="rounded-full border border-blue-200 px-4 py-2 text-blue-700 transition hover:bg-white"
+                >
+                  Update Profile
+                </Link>
+              </div>
+            </div>
+          </section>
           <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-semibold text-gray-900">
@@ -340,12 +372,26 @@ export default function DashboardClient() {
                   Keep your schedule up to date so students can book you only when you&apos;re free.
                 </p>
               </div>
-              <Link
-                href="/dashboard/schedule"
-                className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
-              >
-                Update Availability
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/dashboard/schedule"
+                  className="rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition hover:bg-blue-700"
+                >
+                  Update Availability
+                </Link>
+                <Link
+                  href="/settings"
+                  className="rounded-full border border-blue-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-blue-700 transition hover:bg-white"
+                >
+                  Edit Profile
+                </Link>
+                <Link
+                  href={`/tutors/${userId}`}
+                  className="rounded-full border border-blue-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-blue-700 transition hover:bg-white"
+                >
+                  View Public Page
+                </Link>
+              </div>
             </div>
           </section>
 
