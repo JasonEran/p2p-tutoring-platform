@@ -42,7 +42,7 @@ const MENU: MenuSection[] = [
     items: [
       { title: "Teaching Console", href: "/dashboard/teaching", icon: GraduationCap },
       { title: "Availability", href: "/dashboard/schedule", icon: CalendarDays },
-      { title: "Earnings", href: "/dashboard?view=earnings", icon: Wallet },
+      { title: "Earnings", href: "/dashboard/earnings", icon: Wallet },
     ],
   },
 ];

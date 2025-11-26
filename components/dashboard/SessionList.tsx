@@ -13,6 +13,8 @@ export type DashboardSession = {
   tutor?: { id: string; name: string | null; email?: string | null } | null;
   student?: { id: string; name: string | null; email?: string | null } | null;
   review?: { id: string; rating: number; comment?: string | null } | null;
+  price?: number | string | null;
+  isPaid?: boolean | null;
 };
 
 const STATUS_COLOR: Record<string, { bg: string; text: string; label: string }> = {
