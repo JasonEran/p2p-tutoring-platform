@@ -110,7 +110,7 @@ export default async function LandingPage() {
   const userName = session?.user?.name ?? "Dashboard";
   const userRole =
     typeof session?.user?.role === "string" ? session.user.role : null;
-  const primaryDashboardHref = userRole === "TUTOR" ? "/tutor" : "/dashboard";
+  const primaryDashboardHref = userRole === "TUTOR" ? "/dashboard/teaching" : "/dashboard/learning";
   const primaryDashboardLabel =
     userRole === "TUTOR" ? "Go to Tutor Console" : "Go to Dashboard";
 

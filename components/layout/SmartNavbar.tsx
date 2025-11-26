@@ -17,7 +17,7 @@ export default function SmartNavbar() {
   const user = session?.user;
   const role = user?.role;
   const isTutor = role === "TUTOR";
-  const dashboardHref = isTutor ? "/dashboard?tab=teaching" : "/dashboard?tab=learning";
+  const dashboardHref = isTutor ? "/dashboard/teaching" : "/dashboard/learning";
   const dashboardLabel = isTutor ? "Tutor Console" : "My Learning";
 
   const renderActions = () => {

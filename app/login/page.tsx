@@ -43,8 +43,8 @@ export default function LoginPage() {
             role === "ADMIN"
               ? "/admin"
               : role === "TUTOR"
-                ? "/tutor"
-                : "/dashboard";
+                ? "/dashboard/teaching"
+                : "/dashboard/learning";
         }
         router.push(target);
         router.refresh();

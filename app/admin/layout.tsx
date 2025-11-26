@@ -29,7 +29,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         if (role === "ADMIN") {
           setAllowed(true);
         } else if (role === "TUTOR") {
-          router.replace("/tutor");
+          router.replace("/dashboard/teaching");
         } else {
           router.replace("/dashboard");
         }

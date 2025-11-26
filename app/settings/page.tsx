@@ -97,7 +97,7 @@ export default function SettingsPage() {
         updated.role === "ADMIN"
           ? "/admin"
           : updated.role === "TUTOR"
-            ? "/tutor"
+            ? "/dashboard/teaching"
             : "/dashboard";
 
       setTimeout(() => {
